@@ -32,3 +32,4 @@ Autentikasi pada versi ini masih berupa demo lokal dalam memori, bukan backend/d
 
 ## Catatan implementasi
 Data keranjang, transaksi, dan tracking masih tersimpan di memori aplikasi. Untuk penggunaan nyata, pindahkan penyimpanan ke database/backend, proses pembayaran melalui payment gateway, dan gunakan webhook/API ekspedisi. Jangan menaruh API key produksi di aplikasi klien.
+.
