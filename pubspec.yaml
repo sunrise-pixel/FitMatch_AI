@@ -1,0 +1,25 @@
+name: fitmatch_ai_flutter
+description: FitMatch AI personal fashion assistant Flutter prototype
+publish_to: none
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.0.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  http: ^1.2.1
+  flutter_dotenv: ^5.1.0
+  image_picker: ^1.1.2
+  universal_io: ^2.3.1
+  url_launcher: ^6.3.0
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^3.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - .env
