@@ -33,3 +33,15 @@ Autentikasi pada versi ini masih berupa demo lokal dalam memori, bukan backend/d
 ## Catatan implementasi
 Data keranjang, transaksi, dan tracking masih tersimpan di memori aplikasi. Untuk penggunaan nyata, pindahkan penyimpanan ke database/backend, proses pembayaran melalui payment gateway, dan gunakan webhook/API ekspedisi. Jangan menaruh API key produksi di aplikasi klien.
 .
+## Backend NestJS
+Backend tersedia di folder `backend/`. Cara menjalankan dan daftar endpoint ada di [`backend/README.md`](backend/README.md).
+
+```powershell
+cd backend
+npm install
+Copy-Item .env.example .env
+npm run start:dev
+```
+API berjalan di `http://localhost:3000/api`. Untuk Flutter Android Emulator, gunakan `http://10.0.2.2:3000/api`; untuk Flutter Web/Chrome di komputer yang sama, gunakan `http://localhost:3000/api`.
+
+**Penting:** UI Flutter pada ZIP ini masih menggunakan `AuthService` dan `AppData` lokal untuk login, katalog, keranjang, dan transaksi. Backend sudah disiapkan dengan endpoint untuk fitur-fitur tersebut, tetapi belum otomatis terhubung ke seluruh UI Flutter. Perlu tahap integrasi Flutter (mengganti service lokal dengan HTTP API dan menyimpan token) agar perubahan di aplikasi tersimpan di backend.

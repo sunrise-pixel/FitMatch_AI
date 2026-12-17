@@ -9,10 +9,13 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  http: ^1.2.1
+  http: ^1.7.0
   flutter_dotenv: ^5.1.0
   image_picker: ^1.1.2
-
+  universal_io: ^2.3.1
+  url_launcher: ^6.3.0
+  material_ui: any
+  flutter_markdown: ^0.7.7+1
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -20,5 +23,4 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
-  assets:
-    - .env
+

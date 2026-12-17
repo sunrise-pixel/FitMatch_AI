@@ -78,7 +78,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
               children: [
                 const Text(
                   'Buat Akun Baru',
-                  style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: ink),
+                  style: TextStyle(
+                      fontSize: 26, fontWeight: FontWeight.w900, color: ink),
                 ),
                 const SizedBox(height: 6),
                 const Text(
@@ -86,7 +87,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   style: TextStyle(color: Colors.black54, fontSize: 13),
                 ),
                 const SizedBox(height: 24),
-                const Text('Nama Lengkap', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                const Text('Nama Lengkap',
+                    style:
+                        TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
                 const SizedBox(height: 8),
                 TextFormField(
                   controller: _nameController,
@@ -106,7 +109,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   },
                 ),
                 const SizedBox(height: 16),
-                const Text('Email', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                const Text('Email',
+                    style:
+                        TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
                 const SizedBox(height: 8),
                 TextFormField(
                   controller: _emailController,
@@ -126,7 +131,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   },
                 ),
                 const SizedBox(height: 16),
-                const Text('Kata Sandi', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                const Text('Kata Sandi',
+                    style:
+                        TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
                 const SizedBox(height: 8),
                 TextFormField(
                   controller: _passwordController,
@@ -136,10 +143,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     icon: Icons.lock_outline,
                     suffix: IconButton(
                       icon: Icon(
-                        _obscurePassword ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                        _obscurePassword
+                            ? Icons.visibility_off_outlined
+                            : Icons.visibility_outlined,
                         color: Colors.black54,
                       ),
-                      onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
+                      onPressed: () =>
+                          setState(() => _obscurePassword = !_obscurePassword),
                     ),
                   ),
                   validator: (value) {
@@ -153,7 +163,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   },
                 ),
                 const SizedBox(height: 16),
-                const Text('Konfirmasi Kata Sandi', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                const Text('Konfirmasi Kata Sandi',
+                    style:
+                        TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
                 const SizedBox(height: 8),
                 TextFormField(
                   controller: _confirmPasswordController,
@@ -163,10 +175,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     icon: Icons.lock_reset_outlined,
                     suffix: IconButton(
                       icon: Icon(
-                        _obscureConfirm ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                        _obscureConfirm
+                            ? Icons.visibility_off_outlined
+                            : Icons.visibility_outlined,
                         color: Colors.black54,
                       ),
-                      onPressed: () => setState(() => _obscureConfirm = !_obscureConfirm),
+                      onPressed: () =>
+                          setState(() => _obscureConfirm = !_obscureConfirm),
                     ),
                   ),
                   validator: (value) {
@@ -186,17 +201,20 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     onPressed: _isLoading ? null : _handleRegister,
                     style: FilledButton.styleFrom(
                       backgroundColor: orange,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16)),
                     ),
                     child: _isLoading
                         ? const SizedBox(
                             width: 22,
                             height: 22,
-                            child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white),
+                            child: CircularProgressIndicator(
+                                strokeWidth: 2.5, color: Colors.white),
                           )
                         : const Text(
                             'Daftar Akun',
-                            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                            style: TextStyle(
+                                fontSize: 16, fontWeight: FontWeight.bold),
                           ),
                   ),
                 ),
@@ -204,12 +222,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    const Text('Sudah punya akun? ', style: TextStyle(color: Colors.black54)),
+                    const Text('Sudah punya akun? ',
+                        style: TextStyle(color: Colors.black54)),
                     GestureDetector(
                       onTap: () => Navigator.of(context).pop(),
                       child: const Text(
                         'Masuk',
-                        style: TextStyle(color: orange, fontWeight: FontWeight.bold),
+                        style: TextStyle(
+                            color: orange, fontWeight: FontWeight.bold),
                       ),
                     ),
                   ],

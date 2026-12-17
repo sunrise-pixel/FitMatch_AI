@@ -37,7 +37,8 @@ class _AdminAddProductPageState extends State<AdminAddProductPage> {
     _priceCtrl = TextEditingController(text: p != null ? '${p.price}' : '');
     _stockCtrl = TextEditingController(text: p != null ? '${p.stock}' : '10');
     if (p != null) {
-      if (['Casual', 'Streetwear', 'Formal', 'Minimalist'].contains(p.category)) {
+      if (['Casual', 'Streetwear', 'Formal', 'Minimalist']
+          .contains(p.category)) {
         _category = p.category;
       }
       if (['Kuliah', 'Nongkrong', 'Kerja', 'Formal'].contains(p.occasion)) {
@@ -48,7 +49,8 @@ class _AdminAddProductPageState extends State<AdminAddProductPage> {
 
   Future<void> _pickPhoto(bool isPrimary) async {
     try {
-      final XFile? picked = await _picker.pickImage(source: ImageSource.gallery);
+      final XFile? picked =
+          await _picker.pickImage(source: ImageSource.gallery);
       if (picked != null) {
         setState(() {
           if (isPrimary) {
@@ -61,7 +63,9 @@ class _AdminAddProductPageState extends State<AdminAddProductPage> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Gagal membuka galeri ($e). Gunakan foto default jika perlu.')),
+        SnackBar(
+            content: Text(
+                'Gagal membuka galeri ($e). Gunakan foto default jika perlu.')),
       );
     }
   }
@@ -69,14 +73,18 @@ class _AdminAddProductPageState extends State<AdminAddProductPage> {
   void _saveProduct() {
     if (!_formKey.currentState!.validate()) return;
 
-    const defaultImg1 = 'https://images.unsplash.com/photo-1529139574466-a303027c1d8b?w=800&auto=format&fit=crop';
-    const defaultImg2 = 'https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?w=800&auto=format&fit=crop';
+    const defaultImg1 =
+        'https://images.unsplash.com/photo-1529139574466-a303027c1d8b?w=800&auto=format&fit=crop';
+    const defaultImg2 =
+        'https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?w=800&auto=format&fit=crop';
 
     if (_isEdit) {
       final old = widget.existingProduct!;
       final newImg1 = _primaryPhoto?.path ?? old.primaryImage;
       final newImg2 = _secondaryPhoto?.path ?? old.secondaryImage;
-      final bool isLocal = (_primaryPhoto != null || _secondaryPhoto != null) ? true : old.isLocalFile;
+      final bool isLocal = (_primaryPhoto != null || _secondaryPhoto != null)
+          ? true
+          : old.isLocalFile;
 
       AppData.I.updateProductByAdmin(
         id: old.id,
@@ -99,7 +107,8 @@ class _AdminAddProductPageState extends State<AdminAddProductPage> {
     } else {
       final bool hasLocal = _primaryPhoto != null;
       final String img1 = _primaryPhoto?.path ?? defaultImg1;
-      final String img2 = _secondaryPhoto?.path ?? (_primaryPhoto?.path ?? defaultImg2);
+      final String img2 =
+          _secondaryPhoto?.path ?? (_primaryPhoto?.path ?? defaultImg2);
 
       AppData.I.addProductByAdmin(
         title: _titleCtrl.text.trim(),
@@ -116,14 +125,16 @@ class _AdminAddProductPageState extends State<AdminAddProductPage> {
       );
 
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Produk berhasil ditambahkan ke katalog!')),
+        const SnackBar(
+            content: Text('Produk berhasil ditambahkan ke katalog!')),
       );
     }
 
     Navigator.pop(context);
   }
 
-  Widget _photoUploadCard(String label, File? newFile, String? existingUrl, bool existingIsLocal, VoidCallback onTap) {
+  Widget _photoUploadCard(String label, File? newFile, String? existingUrl,
+      bool existingIsLocal, VoidCallback onTap) {
     Widget preview;
     if (newFile != null) {
       preview = Image.file(newFile, fit: BoxFit.cover);
@@ -143,9 +154,11 @@ class _AdminAddProductPageState extends State<AdminAddProductPage> {
           Text(
             label,
             textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: ink),
+            style: const TextStyle(
+                fontSize: 12, fontWeight: FontWeight.bold, color: ink),
           ),
-          const Text('(Opsional)', style: TextStyle(fontSize: 10, color: Colors.black45)),
+          const Text('(Opsional)',
+              style: TextStyle(fontSize: 10, color: Colors.black45)),
         ],
       );
     }
@@ -158,21 +171,23 @@ class _AdminAddProductPageState extends State<AdminAddProductPage> {
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: orange.withValues(alpha: 0.5), width: 1.5),
+            border:
+                Border.all(color: orange.withValues(alpha: 0.5), width: 1.5),
           ),
           clipBehavior: Clip.antiAlias,
           child: Stack(
             fit: StackFit.expand,
             children: [
               preview,
-              if (newFile != null || (existingUrl != null && existingUrl.isNotEmpty))
+              if (newFile != null ||
+                  (existingUrl != null && existingUrl.isNotEmpty))
                 const Positioned(
                   bottom: 6,
                   right: 6,
                   child: CircleAvatar(
                     radius: 14,
                     backgroundColor: ink,
-                    child: const Icon(Icons.edit, size: 14, color: Colors.white),
+                    child: Icon(Icons.edit, size: 14, color: Colors.white),
                   ),
                 ),
             ],
@@ -195,7 +210,9 @@ class _AdminAddProductPageState extends State<AdminAddProductPage> {
   Widget build(BuildContext context) {
     final p = widget.existingProduct;
     return Scaffold(
-      appBar: AppBar(title: Text(_isEdit ? 'Admin • Edit Barang' : 'Admin • Tambah Barang')),
+      appBar: AppBar(
+          title:
+              Text(_isEdit ? 'Admin • Edit Barang' : 'Admin • Tambah Barang')),
       body: Form(
         key: _formKey,
         child: ListView(
@@ -203,7 +220,8 @@ class _AdminAddProductPageState extends State<AdminAddProductPage> {
           children: [
             Container(
               padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(color: peach, borderRadius: BorderRadius.circular(16)),
+              decoration: BoxDecoration(
+                  color: peach, borderRadius: BorderRadius.circular(16)),
               child: const Row(
                 children: [
                   Icon(Icons.admin_panel_settings, color: orange),
@@ -220,9 +238,19 @@ class _AdminAddProductPageState extends State<AdminAddProductPage> {
             const SizedBox(height: 16),
             Row(
               children: [
-                _photoUploadCard('Foto 1 (Utama)', _primaryPhoto, p?.primaryImage, p?.isLocalFile ?? false, () => _pickPhoto(true)),
+                _photoUploadCard(
+                    'Foto 1 (Utama)',
+                    _primaryPhoto,
+                    p?.primaryImage,
+                    p?.isLocalFile ?? false,
+                    () => _pickPhoto(true)),
                 const SizedBox(width: 12),
-                _photoUploadCard('Foto 2 (Detail)', _secondaryPhoto, p?.secondaryImage, p?.isLocalFile ?? false, () => _pickPhoto(false)),
+                _photoUploadCard(
+                    'Foto 2 (Detail)',
+                    _secondaryPhoto,
+                    p?.secondaryImage,
+                    p?.isLocalFile ?? false,
+                    () => _pickPhoto(false)),
               ],
             ),
             const SizedBox(height: 18),
@@ -232,9 +260,13 @@ class _AdminAddProductPageState extends State<AdminAddProductPage> {
                 labelText: 'Nama Produk / Outfit',
                 filled: true,
                 fillColor: Colors.white,
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+                border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide.none),
               ),
-              validator: (v) => v == null || v.trim().isEmpty ? 'Nama produk wajib diisi' : null,
+              validator: (v) => v == null || v.trim().isEmpty
+                  ? 'Nama produk wajib diisi'
+                  : null,
             ),
             const SizedBox(height: 12),
             TextFormField(
@@ -243,7 +275,9 @@ class _AdminAddProductPageState extends State<AdminAddProductPage> {
                 labelText: 'Deskripsi Singkat',
                 filled: true,
                 fillColor: Colors.white,
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+                border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide.none),
               ),
             ),
             const SizedBox(height: 12),
@@ -256,7 +290,9 @@ class _AdminAddProductPageState extends State<AdminAddProductPage> {
                       labelText: 'Gaya (Explore)',
                       filled: true,
                       fillColor: Colors.white,
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+                      border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(14),
+                          borderSide: BorderSide.none),
                     ),
                     items: ['Casual', 'Streetwear', 'Formal', 'Minimalist']
                         .map((c) => DropdownMenuItem(value: c, child: Text(c)))
@@ -272,7 +308,9 @@ class _AdminAddProductPageState extends State<AdminAddProductPage> {
                       labelText: 'Aktivitas (Beranda)',
                       filled: true,
                       fillColor: Colors.white,
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+                      border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(14),
+                          borderSide: BorderSide.none),
                     ),
                     items: ['Kuliah', 'Nongkrong', 'Kerja', 'Formal']
                         .map((c) => DropdownMenuItem(value: c, child: Text(c)))
@@ -293,9 +331,13 @@ class _AdminAddProductPageState extends State<AdminAddProductPage> {
                       labelText: 'Harga (Rp)',
                       filled: true,
                       fillColor: Colors.white,
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+                      border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(14),
+                          borderSide: BorderSide.none),
                     ),
-                    validator: (v) => (int.tryParse(v ?? '') ?? 0) <= 0 ? 'Harga tidak valid' : null,
+                    validator: (v) => (int.tryParse(v ?? '') ?? 0) <= 0
+                        ? 'Harga tidak valid'
+                        : null,
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -307,9 +349,13 @@ class _AdminAddProductPageState extends State<AdminAddProductPage> {
                       labelText: 'Stok',
                       filled: true,
                       fillColor: Colors.white,
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+                      border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(14),
+                          borderSide: BorderSide.none),
                     ),
-                    validator: (v) => (int.tryParse(v ?? '') ?? -1) < 0 ? 'Stok minimal 0' : null,
+                    validator: (v) => (int.tryParse(v ?? '') ?? -1) < 0
+                        ? 'Stok minimal 0'
+                        : null,
                   ),
                 ),
               ],
@@ -322,7 +368,9 @@ class _AdminAddProductPageState extends State<AdminAddProductPage> {
                 style: FilledButton.styleFrom(backgroundColor: orange),
                 icon: const Icon(Icons.check_circle_outline),
                 label: Text(
-                  _isEdit ? 'Simpan Perubahan Produk' : 'Simpan Produk ke Katalog',
+                  _isEdit
+                      ? 'Simpan Perubahan Produk'
+                      : 'Simpan Produk ke Katalog',
                   style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
               ),

@@ -79,14 +79,16 @@ class _LoginScreenState extends State<LoginScreen> {
                         color: peach,
                         borderRadius: BorderRadius.circular(22),
                       ),
-                      child: const Icon(Icons.auto_awesome, color: orange, size: 36),
+                      child: const Icon(Icons.auto_awesome,
+                          color: orange, size: 36),
                     ),
                   ),
                   const SizedBox(height: 18),
                   const Text(
                     'Selamat Datang Kembali',
                     textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: ink),
+                    style: TextStyle(
+                        fontSize: 24, fontWeight: FontWeight.w900, color: ink),
                   ),
                   const SizedBox(height: 6),
                   const Text(
@@ -121,7 +123,9 @@ class _LoginScreenState extends State<LoginScreen> {
                       const SizedBox(width: 10),
                       Expanded(
                         child: ChoiceChip(
-                          avatar: const Icon(Icons.admin_panel_settings_outlined, size: 18),
+                          avatar: const Icon(
+                              Icons.admin_panel_settings_outlined,
+                              size: 18),
                           label: const Text('Admin'),
                           selected: _selectedRole == 'admin',
                           onSelected: _isLoading
@@ -138,7 +142,9 @@ class _LoginScreenState extends State<LoginScreen> {
                     ],
                   ),
                   const SizedBox(height: 18),
-                  const Text('Email', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                  const Text('Email',
+                      style:
+                          TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
                   const SizedBox(height: 8),
                   TextFormField(
                     controller: _emailController,
@@ -158,7 +164,9 @@ class _LoginScreenState extends State<LoginScreen> {
                     },
                   ),
                   const SizedBox(height: 16),
-                  const Text('Kata Sandi', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                  const Text('Kata Sandi',
+                      style:
+                          TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
                   const SizedBox(height: 8),
                   TextFormField(
                     controller: _passwordController,
@@ -168,10 +176,13 @@ class _LoginScreenState extends State<LoginScreen> {
                       icon: Icons.lock_outline,
                       suffix: IconButton(
                         icon: Icon(
-                          _obscurePassword ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                          _obscurePassword
+                              ? Icons.visibility_off_outlined
+                              : Icons.visibility_outlined,
                           color: Colors.black54,
                         ),
-                        onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
+                        onPressed: () => setState(
+                            () => _obscurePassword = !_obscurePassword),
                       ),
                     ),
                     validator: (value) {
@@ -191,14 +202,16 @@ class _LoginScreenState extends State<LoginScreen> {
                       onPressed: () {
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(
-                            content: Text('Gunakan akun demo: demo@fitmatch.ai / password123'),
+                            content: Text(
+                                'Gunakan akun demo: demo@fitmatch.ai / password123'),
                             behavior: SnackBarBehavior.floating,
                           ),
                         );
                       },
                       child: const Text(
                         'Lupa kata sandi?',
-                        style: TextStyle(color: orange, fontWeight: FontWeight.w600),
+                        style: TextStyle(
+                            color: orange, fontWeight: FontWeight.w600),
                       ),
                     ),
                   ),
@@ -209,17 +222,20 @@ class _LoginScreenState extends State<LoginScreen> {
                       onPressed: _isLoading ? null : _handleLogin,
                       style: FilledButton.styleFrom(
                         backgroundColor: orange,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16)),
                       ),
                       child: _isLoading
                           ? const SizedBox(
                               width: 22,
                               height: 22,
-                              child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white),
+                              child: CircularProgressIndicator(
+                                  strokeWidth: 2.5, color: Colors.white),
                             )
                           : const Text(
                               'Masuk',
-                              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                              style: TextStyle(
+                                  fontSize: 16, fontWeight: FontWeight.bold),
                             ),
                     ),
                   ),
@@ -232,12 +248,12 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                     child: Row(
                       children: [
-                        Icon(Icons.info_outline, size: 18, color: ink),
-                        SizedBox(width: 8),
+                        const Icon(Icons.info_outline, size: 18, color: ink),
+                        const SizedBox(width: 8),
                         Expanded(
                           child: Text(
                             'Demo ${_selectedRole == 'admin' ? 'Admin: admin@fitmatch.ai • admin123' : 'User: demo@fitmatch.ai • password123'}',
-                            style: TextStyle(fontSize: 12, color: ink),
+                            style: const TextStyle(fontSize: 12, color: ink),
                           ),
                         ),
                       ],
@@ -247,16 +263,19 @@ class _LoginScreenState extends State<LoginScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const Text('Belum punya akun? ', style: TextStyle(color: Colors.black54)),
+                      const Text('Belum punya akun? ',
+                          style: TextStyle(color: Colors.black54)),
                       GestureDetector(
                         onTap: () {
                           Navigator.of(context).push(
-                            MaterialPageRoute(builder: (_) => const RegisterScreen()),
+                            MaterialPageRoute(
+                                builder: (_) => const RegisterScreen()),
                           );
                         },
                         child: const Text(
                           'Daftar Sekarang',
-                          style: TextStyle(color: orange, fontWeight: FontWeight.bold),
+                          style: TextStyle(
+                              color: orange, fontWeight: FontWeight.bold),
                         ),
                       ),
                     ],

@@ -1,0 +1,79 @@
+{
+  "users": [
+    {
+      "id": "USR-B2A6053E88",
+      "name": "Administrator",
+      "email": "admin@fitmatch.ai",
+      "passwordHash": "cfa6aa01adabadb3acfbb8f4971bf4f7:7cd1eb6a503b973149e2000129f316247e21397f5b2f1dabce6455e343e70b7cdfa6010668b3205dbb6b619b01dd4c6cc79db0f159daa2493e400a2a33ec1ea1",
+      "role": "admin",
+      "createdAt": "2026-12-17T01:17:21.971Z"
+    },
+    {
+      "id": "USR-2216778802",
+      "name": "Maula Adiba",
+      "email": "demo@fitmatch.ai",
+      "passwordHash": "b655b2878e923366849215e85eda08ab:767e9d3c0c5ec8ce58c4d21c30afd5d8ce711fab38107ab5e500a4aef2a9509b5872c92b4147ce67963454e560f45dd7284898f31e76fed348acc29b98bf7c88",
+      "role": "user",
+      "createdAt": "2026-12-17T01:17:22.006Z"
+    }
+  ],
+  "products": [
+    {
+      "id": "PRD-001",
+      "title": "Casual Earth Tone Set",
+      "subtitle": "Nyaman untuk kuliah dan jalan santai",
+      "category": "Casual",
+      "occasion": "Kuliah",
+      "price": 285000,
+      "stock": 10,
+      "tag": "Pilihan AI",
+      "primaryImage": "https://images.unsplash.com/photo-1529139574466-a303027c1d8b?w=800&auto=format&fit=crop",
+      "secondaryImage": "https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?w=800&auto=format&fit=crop",
+      "createdAt": "2026-12-17T01:17:22.006Z",
+      "updatedAt": "2026-12-17T01:17:22.006Z"
+    },
+    {
+      "id": "PRD-002",
+      "title": "Clean & Minimalist",
+      "subtitle": "Simpel, rapi, dan mudah dipadukan untuk kerja",
+      "category": "Minimalist",
+      "occasion": "Kerja",
+      "price": 320000,
+      "stock": 7,
+      "tag": "Trending",
+      "primaryImage": "https://images.unsplash.com/photo-1483985988355-763728e1935b?w=800&auto=format&fit=crop",
+      "secondaryImage": "https://images.unsplash.com/photo-1490481651871-ab68de25d43d?w=800&auto=format&fit=crop",
+      "createdAt": "2026-12-17T01:17:22.006Z",
+      "updatedAt": "2026-12-17T01:17:22.006Z"
+    },
+    {
+      "id": "PRD-003",
+      "title": "Urban Streetwear Hoodie Set",
+      "subtitle": "Tampil santai dan keren saat nongkrong",
+      "category": "Streetwear",
+      "occasion": "Nongkrong",
+      "price": 310000,
+      "stock": 8,
+      "tag": "Favorit",
+      "primaryImage": "https://images.unsplash.com/photo-1523398002811-999ca8dec234?w=800&auto=format&fit=crop",
+      "secondaryImage": "https://images.unsplash.com/photo-1512436991641-6745cdb1723f?w=800&auto=format&fit=crop",
+      "createdAt": "2026-12-17T01:17:22.006Z",
+      "updatedAt": "2026-12-17T01:17:22.006Z"
+    },
+    {
+      "id": "PRD-004",
+      "title": "Classic Formal Blazer Look",
+      "subtitle": "Elegan dan profesional untuk acara formal",
+      "category": "Formal",
+      "occasion": "Formal",
+      "price": 450000,
+      "stock": 5,
+      "tag": "Formal",
+      "primaryImage": "https://images.unsplash.com/photo-1507679799987-c73779587ccf?w=800&auto=format&fit=crop",
+      "secondaryImage": "https://images.unsplash.com/photo-1594938298603-c8148c4dae35?w=800&auto=format&fit=crop",
+      "createdAt": "2026-12-17T01:17:22.006Z",
+      "updatedAt": "2026-12-17T01:17:22.006Z"
+    }
+  ],
+  "orders": []
+}

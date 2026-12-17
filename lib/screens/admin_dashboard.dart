@@ -24,7 +24,8 @@ class AdminDashboard extends StatelessWidget {
         title: const Text('Hapus Produk'),
         content: Text('Yakin ingin menghapus "${product.title}" dari katalog?'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Batal')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: const Text('Batal')),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: Colors.red),
             onPressed: () {
@@ -47,7 +48,8 @@ class AdminDashboard extends StatelessWidget {
       animation: AppData.I,
       builder: (context, _) {
         final data = AppData.I;
-        final totalStock = data.products.fold<int>(0, (sum, p) => sum + p.stock);
+        final totalStock =
+            data.products.fold<int>(0, (sum, p) => sum + p.stock);
         final revenue = data.orders.fold<int>(0, (sum, o) => sum + o.price);
 
         return Scaffold(
@@ -77,12 +79,17 @@ class AdminDashboard extends StatelessWidget {
                 child: const Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(Icons.admin_panel_settings, color: Colors.white, size: 34),
+                    Icon(Icons.admin_panel_settings,
+                        color: Colors.white, size: 34),
                     SizedBox(height: 12),
                     Text('Dashboard Admin',
-                        style: TextStyle(color: Colors.white, fontSize: 23, fontWeight: FontWeight.w900)),
+                        style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 23,
+                            fontWeight: FontWeight.w900)),
                     SizedBox(height: 4),
-                    Text('Kelola CRUD katalog produk dan pantau transaksi FitMatch AI.',
+                    Text(
+                        'Kelola CRUD katalog produk dan pantau transaksi FitMatch AI.',
                         style: TextStyle(color: Colors.white70)),
                   ],
                 ),
@@ -96,15 +103,28 @@ class AdminDashboard extends StatelessWidget {
                 crossAxisSpacing: 12,
                 childAspectRatio: 1.55,
                 children: [
-                  _StatCard(title: 'Produk', value: '${data.products.length}', icon: Icons.checkroom),
-                  _StatCard(title: 'Total Stok', value: '$totalStock', icon: Icons.inventory_2_outlined),
-                  _StatCard(title: 'Transaksi', value: '${data.orders.length}', icon: Icons.receipt_long),
-                  _StatCard(title: 'Nilai Transaksi', value: 'Rp${_formatMoney(revenue)}', icon: Icons.payments_outlined),
+                  _StatCard(
+                      title: 'Produk',
+                      value: '${data.products.length}',
+                      icon: Icons.checkroom),
+                  _StatCard(
+                      title: 'Total Stok',
+                      value: '$totalStock',
+                      icon: Icons.inventory_2_outlined),
+                  _StatCard(
+                      title: 'Transaksi',
+                      value: '${data.orders.length}',
+                      icon: Icons.receipt_long),
+                  _StatCard(
+                      title: 'Nilai Transaksi',
+                      value: 'Rp${_formatMoney(revenue)}',
+                      icon: Icons.payments_outlined),
                 ],
               ),
               const SizedBox(height: 22),
               const Text('Manajemen Katalog (CRUD)',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: ink)),
+                  style: TextStyle(
+                      fontSize: 18, fontWeight: FontWeight.w800, color: ink)),
               const SizedBox(height: 10),
               FilledButton.icon(
                 style: FilledButton.styleFrom(
@@ -113,7 +133,8 @@ class AdminDashboard extends StatelessWidget {
                 ),
                 onPressed: () => Navigator.push(
                   context,
-                  MaterialPageRoute(builder: (_) => const AdminAddProductPage()),
+                  MaterialPageRoute(
+                      builder: (_) => const AdminAddProductPage()),
                 ),
                 icon: const Icon(Icons.add_circle_outline),
                 label: const Text('Tambah Produk Baru'),
@@ -124,7 +145,8 @@ class AdminDashboard extends StatelessWidget {
                   color: Colors.white,
                   child: Padding(
                     padding: EdgeInsets.all(18),
-                    child: Text('Belum ada produk di katalog. Klik "Tambah Produk Baru".'),
+                    child: Text(
+                        'Belum ada produk di katalog. Klik "Tambah Produk Baru".'),
                   ),
                 )
               else
@@ -137,18 +159,23 @@ class AdminDashboard extends StatelessWidget {
                             width: 46,
                             height: 46,
                             child: product.isLocalFile
-                                ? Image.file(File(product.primaryImage), fit: BoxFit.cover)
+                                ? Image.file(File(product.primaryImage),
+                                    fit: BoxFit.cover)
                                 : Image.network(
                                     product.primaryImage,
                                     fit: BoxFit.cover,
-                                    errorBuilder: (_, __, ___) => const CircleAvatar(
+                                    errorBuilder: (_, __, ___) =>
+                                        const CircleAvatar(
                                       backgroundColor: peach,
-                                      child: Icon(Icons.checkroom, color: orange),
+                                      child:
+                                          Icon(Icons.checkroom, color: orange),
                                     ),
                                   ),
                           ),
                         ),
-                        title: Text(product.title, style: const TextStyle(fontWeight: FontWeight.bold)),
+                        title: Text(product.title,
+                            style:
+                                const TextStyle(fontWeight: FontWeight.bold)),
                         subtitle: Text(
                           '${product.category} • ${product.occasion} • Stok ${product.stock}\nRp${_formatMoney(product.price)}',
                         ),
@@ -162,13 +189,15 @@ class AdminDashboard extends StatelessWidget {
                               onPressed: () => Navigator.push(
                                 context,
                                 MaterialPageRoute(
-                                  builder: (_) => AdminAddProductPage(existingProduct: product),
+                                  builder: (_) => AdminAddProductPage(
+                                      existingProduct: product),
                                 ),
                               ),
                             ),
                             IconButton(
                               tooltip: 'Hapus produk',
-                              icon: const Icon(Icons.delete_outline, color: Colors.red),
+                              icon: const Icon(Icons.delete_outline,
+                                  color: Colors.red),
                               onPressed: () => _confirmDelete(context, product),
                             ),
                           ],
@@ -177,7 +206,8 @@ class AdminDashboard extends StatelessWidget {
                     )),
               const SizedBox(height: 22),
               const Text('Transaksi Terbaru',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: ink)),
+                  style: TextStyle(
+                      fontSize: 18, fontWeight: FontWeight.w800, color: ink)),
               const SizedBox(height: 10),
               if (data.orders.isEmpty)
                 const Card(
@@ -191,18 +221,25 @@ class AdminDashboard extends StatelessWidget {
                 ...data.orders.map((order) => Card(
                       color: Colors.white,
                       child: ListTile(
-                        title: Text(order.title, style: const TextStyle(fontWeight: FontWeight.bold)),
-                        subtitle: Text('${order.orderId} • ${order.status}\n${order.paymentMethod} • Rp${_formatMoney(order.price)}'),
+                        title: Text(order.title,
+                            style:
+                                const TextStyle(fontWeight: FontWeight.bold)),
+                        subtitle: Text(
+                            '${order.orderId} • ${order.status}\n${order.paymentMethod} • Rp${_formatMoney(order.price)}'),
                         isThreeLine: true,
                         trailing: order.status == 'Selesai'
-                            ? const Icon(Icons.check_circle, color: Colors.green)
+                            ? const Icon(Icons.check_circle,
+                                color: Colors.green)
                             : IconButton(
                                 tooltip: 'Perbarui status',
-                                icon: const Icon(Icons.local_shipping_outlined, color: orange),
+                                icon: const Icon(Icons.local_shipping_outlined,
+                                    color: orange),
                                 onPressed: () {
                                   data.advanceTracking(order.orderId);
                                   ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(content: Text('Status pesanan diperbarui.')),
+                                    const SnackBar(
+                                        content:
+                                            Text('Status pesanan diperbarui.')),
                                   );
                                 },
                               ),
@@ -221,8 +258,9 @@ class AdminDashboard extends StatelessWidget {
     );
   }
 
-  static String _formatMoney(int value) =>
-      value.toString().replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+(?!\d))'), (m) => '${m[1]}.');
+  static String _formatMoney(int value) => value
+      .toString()
+      .replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+(?!\d))'), (m) => '${m[1]}.');
 }
 
 class _StatCard extends StatelessWidget {
@@ -230,7 +268,8 @@ class _StatCard extends StatelessWidget {
   final String value;
   final IconData icon;
 
-  const _StatCard({required this.title, required this.value, required this.icon});
+  const _StatCard(
+      {required this.title, required this.value, required this.icon});
 
   @override
   Widget build(BuildContext context) => Container(
@@ -245,8 +284,11 @@ class _StatCard extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Icon(icon, color: orange),
-            Text(value, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: ink)),
-            Text(title, style: const TextStyle(color: Colors.black54, fontSize: 12)),
+            Text(value,
+                style: const TextStyle(
+                    fontSize: 20, fontWeight: FontWeight.w900, color: ink)),
+            Text(title,
+                style: const TextStyle(color: Colors.black54, fontSize: 12)),
           ],
         ),
       );
