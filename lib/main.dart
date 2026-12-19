@@ -8,17 +8,22 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'ui/onboarding/onboarding_screen.dart';
 import 'data/services/app_data.dart';
 import 'data/services/ai_service.dart';
+import 'data/services/order_service.dart';
 import 'ui/wardrobe/wardrobe_page.dart';
 import 'ui/transaction/transaction_page.dart';
+import 'screens/virtual_try_on_screen.dart';
 import 'ui/profile/profile_page.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  try {
-    await dotenv.load(fileName: '.env');
-  } catch (_) {
-    // The app still works with built-in fallback recommendations.
+  if (!kIsWeb) {
+    try {
+      await dotenv.load(fileName: '.env');
+    } catch (_) {
+      // The app still works with built-in fallback recommendations.
+    }
   }
   runApp(const FitMatchApp());
 }
@@ -31,7 +36,7 @@ const sage = Color(0xFFDCE9D9);
 
 void showCheckoutDialog(BuildContext context, ProductItem product) {
   AppData.I.addToCart(product.id);
-  String selectedPayment = 'QRIS';
+  bool submitting = false;
   showDialog(
     context: context,
     builder: (ctx) => StatefulBuilder(
@@ -76,15 +81,17 @@ void showCheckoutDialog(BuildContext context, ProductItem product) {
                 Text('Total pembayaran: Rp${data.cartTotal}',
                     style: const TextStyle(fontWeight: FontWeight.bold)),
                 const SizedBox(height: 10),
-                DropdownButtonFormField<String>(
-                  initialValue: selectedPayment,
-                  decoration:
-                      const InputDecoration(labelText: 'Metode Pembayaran'),
-                  items: ['QRIS', 'Transfer Bank', 'COD']
-                      .map((m) => DropdownMenuItem(value: m, child: Text(m)))
-                      .toList(),
-                  onChanged: (v) =>
-                      setDialogState(() => selectedPayment = v ?? 'QRIS'),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF7F1EC),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Text(
+                    'Pembayaran aman melalui Midtrans. Pilih QRIS, transfer, atau metode lain di halaman pembayaran.',
+                    style: TextStyle(fontSize: 12),
+                  ),
                 ),
               ],
             ),
@@ -95,19 +102,58 @@ void showCheckoutDialog(BuildContext context, ProductItem product) {
                 child: const Text('Lanjut Belanja')),
             FilledButton(
               style: FilledButton.styleFrom(backgroundColor: orange),
-              onPressed: data.cart.isEmpty
+              onPressed: data.cart.isEmpty || submitting
                   ? null
-                  : () {
-                      final res =
-                          data.buyCartAtomic(paymentMethod: selectedPayment);
-                      Navigator.pop(ctx);
-                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                        content: Text(res == 'SUCCESS'
-                            ? 'Pembayaran berhasil! Semua item dibuat dalam satu pesanan dan satu pembayaran.'
-                            : res),
-                      ));
+                  : () async {
+                      setDialogState(() => submitting = true);
+                      try {
+                        final cart = Map<String, int>.from(data.cart);
+                        final order =
+                            await OrderService.instance.checkout(cart);
+                        for (final entry in cart.entries) {
+                          final matches = data.products
+                              .where((candidate) => candidate.id == entry.key);
+                          if (matches.isNotEmpty) {
+                            matches.first.stock -= entry.value;
+                          }
+                        }
+                        data.clearCart();
+                        Navigator.pop(ctx);
+
+                        final paymentUrl = order.paymentRedirectUrl;
+                        final opened = paymentUrl != null &&
+                            await launchUrl(
+                              Uri.parse(paymentUrl),
+                              mode: LaunchMode.externalApplication,
+                            );
+                        if (!context.mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              opened
+                                  ? 'Pesanan dibuat. Selesaikan pembayaran di halaman Midtrans.'
+                                  : 'Pesanan dibuat, tetapi halaman Midtrans tidak dapat dibuka. Periksa konfigurasi pembayaran.',
+                            ),
+                          ),
+                        );
+                      } catch (error) {
+                        setDialogState(() => submitting = false);
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              'Checkout gagal: ${error.toString().replaceFirst('Exception: ', '')}',
+                            ),
+                          ),
+                        );
+                      }
                     },
-              child: const Text('Bayar Semua'),
+              child: submitting
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Text('Lanjut ke Pembayaran'),
             ),
           ],
         );
@@ -142,13 +188,27 @@ class MainShell extends StatefulWidget {
 
 class _MainShellState extends State<MainShell> {
   int index = 0;
-  final pages = const [
-    HomePage(),
-    ExplorePage(),
-    ChatPage(),
-    WardrobePage(),
-    TransactionPage()
-  ];
+  List<Widget> get pages => [
+        const HomePage(),
+        const ExplorePage(),
+        VirtualTryOnScreen(
+          active: index == 2,
+          onBuyViaChat: (productName) {
+            setState(() => index = 0);
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => ChatPage(
+                  initialMessage:
+                      'Aku tertarik dengan $productName dari Virtual Try-On. Bisa bantu cek detail dan cara membelinya?',
+                ),
+              ),
+            );
+          },
+        ),
+        const WardrobePage(),
+        const TransactionPage(),
+      ];
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -175,9 +235,9 @@ class _MainShellState extends State<MainShell> {
               selectedIcon: Icon(Icons.explore),
               label: 'Explore'),
           NavigationDestination(
-              icon: Icon(Icons.chat_bubble_outline),
-              selectedIcon: Icon(Icons.chat),
-              label: 'Chat AI'),
+              icon: Icon(Icons.auto_awesome_outlined),
+              selectedIcon: Icon(Icons.auto_awesome),
+              label: 'Try-On'),
           NavigationDestination(
               icon: Icon(Icons.checkroom_outlined),
               selectedIcon: Icon(Icons.checkroom),
@@ -1076,13 +1136,16 @@ class CategoryTile extends StatelessWidget {
 }
 
 class ChatPage extends StatefulWidget {
-  const ChatPage({super.key});
+  const ChatPage({super.key, this.initialMessage = ''});
+
+  final String initialMessage;
+
   @override
   State<ChatPage> createState() => _ChatPageState();
 }
 
 class _ChatPageState extends State<ChatPage> {
-  final controller = TextEditingController();
+  late final TextEditingController controller;
   final scrollController = ScrollController();
   final ImagePicker _imagePicker = ImagePicker();
   String? _pendingImage;
@@ -1096,6 +1159,12 @@ class _ChatPageState extends State<ChatPage> {
     },
   ];
   bool _isTyping = false;
+
+  @override
+  void initState() {
+    super.initState();
+    controller = TextEditingController(text: widget.initialMessage);
+  }
 
   Future<void> _pickImage() async {
     try {
@@ -1264,29 +1333,28 @@ class _ChatPageState extends State<ChatPage> {
                                 ),
                               ),
                             if (m['text']!.isNotEmpty)
-  MarkdownBody(
-    data: m['text']!,
-    shrinkWrap: true,
-    styleSheet: MarkdownStyleSheet(
-      p: const TextStyle(
-        color: Color(0xFF111B21),
-        fontSize: 14,
-        height: 1.5,
-      ),
-      strong: const TextStyle(
-        fontWeight: FontWeight.bold,
-        color: Color(0xFF292522),
-      ),
-      em: const TextStyle(
-        fontStyle: FontStyle.italic,
-      ),
-      listBullet: const TextStyle(
-        color: Color(0xFFB7471D),
-        fontWeight: FontWeight.bold,
-      ),
-    ),
-  ),
-                                 
+                              MarkdownBody(
+                                data: m['text']!,
+                                shrinkWrap: true,
+                                styleSheet: MarkdownStyleSheet(
+                                  p: const TextStyle(
+                                    color: Color(0xFF111B21),
+                                    fontSize: 14,
+                                    height: 1.5,
+                                  ),
+                                  strong: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    color: Color(0xFF292522),
+                                  ),
+                                  em: const TextStyle(
+                                    fontStyle: FontStyle.italic,
+                                  ),
+                                  listBullet: const TextStyle(
+                                    color: Color(0xFFB7471D),
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
                             const SizedBox(height: 3),
                             Row(
                               mainAxisSize: MainAxisSize.min,

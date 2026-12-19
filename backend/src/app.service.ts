@@ -1,26 +1,67 @@
 import {
   BadRequestException,
+  BadGatewayException,
   ConflictException,
   Injectable,
+  Logger,
   NotFoundException,
+  ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
-import { randomBytes, scryptSync, timingSafeEqual, createHmac } from 'node:crypto';
+import {
+  createHash,
+  randomBytes,
+  scryptSync,
+  timingSafeEqual,
+} from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 type Role = 'admin' | 'user';
 type User = { id: string; name: string; email: string; passwordHash: string; role: Role; createdAt: string };
 type Product = { id: string; title: string; subtitle: string; category: string; occasion: string; price: number; stock: number; tag: string; primaryImage: string; secondaryImage: string; createdAt: string; updatedAt: string };
-type Order = { id: string; userId: string; items: { itemId: string; title: string; quantity: number; price: number }[]; total: number; paymentMethod: string; paymentStatus: string; status: string; resiNumber: string; trackingHistory: { status: string; description: string; timestamp: string; location?: string }[]; createdAt: string };
+type TrackingEvent = {
+  status: string;
+  description: string;
+  timestamp: string;
+  location?: string;
+};
+type Order = {
+  id: string;
+  userId: string;
+  items: {
+    itemId: string;
+    title: string;
+    quantity: number;
+    price: number;
+    imageUrl?: string;
+  }[];
+  total: number;
+  paymentMethod: string;
+  paymentStatus: string;
+  status: string;
+  resiNumber: string;
+  carrierCode?: string;
+  carrierName?: string;
+  trackingHistory: TrackingEvent[];
+  createdAt: string;
+  updatedAt?: string;
+  paymentToken?: string;
+  paymentRedirectUrl?: string;
+  midtransStatus?: string;
+  lastTrackingSyncAt?: string;
+  trackingSyncError?: string;
+};
 type Store = { users: User[]; products: Product[]; orders: Order[] };
 
 @Injectable()
 export class AppService {
+  private readonly logger = new Logger(AppService.name);
   private readonly dataDir = join(process.cwd(), 'data');
   private readonly dataFile = join(this.dataDir, 'fitmatch.json');
   private store: Store;
   private sessions = new Map<string, { userId: string; role: Role }>();
+  private trackingSyncInFlight = new Set<string>();
 
   constructor() {
     if (!existsSync(this.dataDir)) mkdirSync(this.dataDir, { recursive: true });
@@ -138,7 +179,10 @@ export class AppService {
     return { title, subtitle: String(body.subtitle || ''), category: String(body.category || 'Casual'), occasion: String(body.occasion || 'Kuliah'), price, stock, tag: String(body.tag || ''), primaryImage: String(body.primaryImage || ''), secondaryImage: String(body.secondaryImage || '') };
   }
 
-  checkout(user: User, body: { items?: { itemId?: string; quantity?: number }[]; paymentMethod?: string }) {
+  async checkout(
+    user: User,
+    body: { items?: { itemId?: string; quantity?: number }[] },
+  ) {
     if (!Array.isArray(body.items) || body.items.length === 0) throw new BadRequestException('Keranjang masih kosong.');
     const prepared = body.items.map(line => {
       const product = this.store.products.find(p => p.id === line.itemId);
@@ -149,20 +193,440 @@ export class AppService {
       return { product, quantity };
     });
     const now = new Date().toISOString();
-    const items = prepared.map(({ product, quantity }) => ({ itemId: product.id, title: product.title, quantity, price: product.price }));
+    const items = prepared.map(({ product, quantity }) => ({
+      itemId: product.id,
+      title: product.title,
+      quantity,
+      price: product.price,
+      imageUrl: product.primaryImage,
+    }));
     const total = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
+    const order: Order = {
+      id: this.id('ORD'),
+      userId: user.id,
+      items,
+      total,
+      paymentMethod: 'Midtrans Snap',
+      paymentStatus: 'Menunggu Pembayaran',
+      status: 'Menunggu Pembayaran',
+      resiNumber: '',
+      trackingHistory: [{
+        status: 'Menunggu Pembayaran',
+        description: 'Silakan selesaikan pembayaran melalui Midtrans.',
+        timestamp: now,
+        location: 'FitMatch AI',
+      }],
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    const payment = await this.createMidtransTransaction(order, user);
+    order.paymentToken = payment.token;
+    order.paymentRedirectUrl = payment.redirect_url;
+
     for (const { product, quantity } of prepared) product.stock -= quantity;
-    const order: Order = { id: this.id('ORD'), userId: user.id, items, total, paymentMethod: String(body.paymentMethod || 'Transfer Bank'), paymentStatus: 'Menunggu Pembayaran', status: 'Diproses', resiNumber: `FM${Date.now()}`, trackingHistory: [{ status: 'Pesanan dibuat', description: 'Pesanan berhasil dibuat dan menunggu proses.', timestamp: now, location: 'FitMatch AI' }], createdAt: now };
-    this.store.orders.unshift(order); this.save(); return order;
+    this.store.orders.unshift(order);
+    this.save();
+    return this.serializeOrder(order, true);
   }
-  getOrders(user: User) { const items = user.role === 'admin' ? this.store.orders : this.store.orders.filter(o => o.userId === user.id); return { items }; }
+
+  async getOrders(user: User) {
+    const items = user.role === 'admin'
+      ? this.store.orders
+      : this.store.orders.filter(o => o.userId === user.id);
+    await Promise.all(items.map(order => this.refreshShipmentTracking(order)));
+    return { items: items.map(order => this.serializeOrder(order)) };
+  }
+
+  getPaymentLink(id: string, user: User) {
+    const order = this.store.orders.find(o => o.id === id && o.userId === user.id);
+    if (!order) throw new NotFoundException('Pesanan tidak ditemukan.');
+    if (order.paymentStatus !== 'Menunggu Pembayaran') {
+      throw new BadRequestException('Pesanan ini tidak menunggu pembayaran.');
+    }
+    if (!order.paymentRedirectUrl) {
+      throw new ServiceUnavailableException('Tautan pembayaran Midtrans tidak tersedia.');
+    }
+    return { paymentRedirectUrl: order.paymentRedirectUrl };
+  }
+
   updateOrderStatus(id: string, status: string) {
-    const allowed = ['Diproses', 'Dikemas', 'Dikirim', 'Selesai', 'Dibatalkan'];
+    const allowed = ['Dikemas', 'Dibatalkan'];
     if (!allowed.includes(status)) throw new BadRequestException(`Status harus salah satu: ${allowed.join(', ')}.`);
     const order = this.store.orders.find(o => o.id === id); if (!order) throw new NotFoundException('Pesanan tidak ditemukan.');
-    order.status = status; const now = new Date().toISOString();
-    order.trackingHistory.push({ status, description: `Status pesanan diperbarui menjadi ${status}.`, timestamp: now, location: status === 'Dikirim' ? 'Dalam perjalanan' : 'Pusat pemrosesan FitMatch' });
-    this.save(); return order;
+    if (status === 'Dikemas' && order.paymentStatus !== 'Dibayar') {
+      throw new BadRequestException('Pesanan hanya dapat dikemas setelah pembayaran terverifikasi.');
+    }
+    if (status === 'Dikemas' && order.status !== 'Dibayar') {
+      throw new BadRequestException('Pesanan tidak berada pada tahap pembayaran.');
+    }
+    if (status === 'Dibatalkan' && order.status === 'Dikirim') {
+      throw new BadRequestException('Pesanan yang sudah dikirim tidak dapat dibatalkan.');
+    }
+    order.status = status;
+    order.updatedAt = new Date().toISOString();
+    order.trackingHistory.push({
+      status,
+      description: status === 'Dikemas'
+        ? 'Pesanan sedang disiapkan dan dikemas oleh penjual.'
+        : 'Pesanan dibatalkan oleh Admin.',
+      timestamp: order.updatedAt,
+      location: 'Pusat pemrosesan FitMatch',
+    });
+    this.save();
+    return this.serializeOrder(order);
+  }
+
+  updateOrderShipment(id: string, body: { carrierCode?: string; resiNumber?: string }) {
+    const order = this.store.orders.find(o => o.id === id);
+    if (!order) throw new NotFoundException('Pesanan tidak ditemukan.');
+    if (order.status !== 'Dikemas') {
+      throw new BadRequestException('Pesanan harus dikemas sebelum diserahkan ke ekspedisi.');
+    }
+
+    const carrierCode = String(body.carrierCode || '').trim().toLowerCase();
+    const resiNumber = String(body.resiNumber || '').trim();
+    if (!/^[a-z0-9-]{2,20}$/.test(carrierCode)) {
+      throw new BadRequestException('Kode kurir tidak valid.');
+    }
+    if (resiNumber.length < 5 || resiNumber.length > 50) {
+      throw new BadRequestException('Nomor resi harus berisi 5–50 karakter.');
+    }
+
+    order.carrierCode = carrierCode;
+    order.carrierName = this.carrierName(carrierCode);
+    order.resiNumber = resiNumber;
+    order.status = 'Dikirim';
+    order.updatedAt = new Date().toISOString();
+    order.lastTrackingSyncAt = undefined;
+    order.trackingSyncError = undefined;
+    order.trackingHistory.push({
+      status: 'Dikirim',
+      description: 'Paket telah diserahkan kepada ekspedisi.',
+      timestamp: order.updatedAt,
+      location: order.carrierName,
+    });
+    this.save();
+    return this.serializeOrder(order);
+  }
+
+  async handleMidtransNotification(body: Record<string, unknown>) {
+    const serverKey = process.env.MIDTRANS_SERVER_KEY;
+    if (!serverKey) {
+      throw new ServiceUnavailableException('Midtrans belum dikonfigurasi pada backend.');
+    }
+
+    const orderId = String(body.order_id || '');
+    const statusCode = String(body.status_code || '');
+    const grossAmount = String(body.gross_amount || '');
+    const signature = String(body.signature_key || '');
+    if (!orderId || !statusCode || !grossAmount || !signature) {
+      throw new BadRequestException('Notifikasi Midtrans tidak lengkap.');
+    }
+
+    const expected = createHash('sha512')
+      .update(`${orderId}${statusCode}${grossAmount}${serverKey}`)
+      .digest();
+    const provided = Buffer.from(signature, 'hex');
+    if (provided.length !== expected.length || !timingSafeEqual(provided, expected)) {
+      throw new UnauthorizedException('Signature notifikasi Midtrans tidak valid.');
+    }
+
+    const order = this.store.orders.find(o => o.id === orderId);
+    if (!order) throw new NotFoundException('Pesanan tidak ditemukan.');
+    if (Number(grossAmount) !== order.total) {
+      throw new BadRequestException('Nominal notifikasi Midtrans tidak sesuai pesanan.');
+    }
+
+    const transactionStatus = String(body.transaction_status || '').toLowerCase();
+    const fraudStatus = String(body.fraud_status || '').toLowerCase();
+    const paymentStatus = this.paymentStatusFor(transactionStatus, fraudStatus);
+    if (paymentStatus === order.paymentStatus) return { ok: true };
+
+    order.paymentStatus = paymentStatus;
+    order.midtransStatus = transactionStatus;
+    order.updatedAt = new Date().toISOString();
+    if (paymentStatus === 'Dibayar' && order.status === 'Menunggu Pembayaran') {
+      order.status = 'Dibayar';
+    } else if (['Kedaluwarsa', 'Dibatalkan', 'Pembayaran Ditolak'].includes(paymentStatus)) {
+      order.status = 'Dibatalkan';
+    }
+    order.trackingHistory.push({
+      status: paymentStatus === 'Dibayar' ? 'Pembayaran' : paymentStatus,
+      description: paymentStatus === 'Dibayar'
+        ? 'Pembayaran berhasil diverifikasi oleh Midtrans.'
+        : `Status pembayaran Midtrans: ${paymentStatus}.`,
+      timestamp: String(body.settlement_time || order.updatedAt),
+      location: 'Midtrans',
+    });
+    this.save();
+    return { ok: true };
+  }
+
+  async runVirtualTryOn(body: {
+    modelImage?: string;
+    garmentImage?: string;
+  }) {
+    const apiKey = process.env.FASHN_API_KEY;
+    if (!apiKey) {
+      throw new ServiceUnavailableException(
+        'Virtual Try-On belum dikonfigurasi. Isi FASHN_API_KEY di backend/.env.',
+      );
+    }
+
+    const modelImage = String(body.modelImage || '');
+    const garmentImage = String(body.garmentImage || '');
+    const imageDataUri =
+      /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
+    if (!imageDataUri.test(modelImage) || !imageDataUri.test(garmentImage)) {
+      throw new BadRequestException(
+        'Foto kamera dan foto pakaian harus berupa JPEG, PNG, atau WebP.',
+      );
+    }
+    if (
+      Buffer.byteLength(modelImage, 'utf8') > 12 * 1024 * 1024 ||
+      Buffer.byteLength(garmentImage, 'utf8') > 12 * 1024 * 1024
+    ) {
+      throw new BadRequestException('Ukuran setiap gambar maksimal 9 MB.');
+    }
+
+    const headers = {
+      Authorization: `Bearer ${apiKey}`,
+      'Content-Type': 'application/json',
+    };
+    const baseUrl = 'https://api.fashn.ai/v1';
+    const runResponse = await fetch(`${baseUrl}/run`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        model_name: 'tryon-v1.6',
+        inputs: {
+          model_image: modelImage,
+          garment_image: garmentImage,
+          category: 'tops',
+          mode: 'balanced',
+          output_format: 'jpeg',
+          return_base64: true,
+        },
+      }),
+      signal: AbortSignal.timeout(20000),
+    });
+    const runResult = await runResponse.json() as {
+      id?: string;
+      error?: { message?: string } | string | null;
+      message?: string;
+    };
+    if (!runResponse.ok || !runResult.id) {
+      const message =
+        typeof runResult.error === 'string'
+          ? runResult.error
+          : runResult.error?.message || runResult.message;
+      this.logger.error(`FASHN gagal memulai try-on (HTTP ${runResponse.status}).`);
+      throw new BadGatewayException(message || 'FASHN gagal memulai pemrosesan.');
+    }
+
+    const predictionId = runResult.id;
+    const deadline = Date.now() + 60_000;
+    while (Date.now() < deadline) {
+      await new Promise(resolve => setTimeout(resolve, 2000));
+      const statusResponse = await fetch(
+        `${baseUrl}/status/${encodeURIComponent(predictionId)}`,
+        { headers, signal: AbortSignal.timeout(15000) },
+      );
+      const statusResult = await statusResponse.json() as {
+        status?: string;
+        output?: string[];
+        error?: { message?: string } | string | null;
+      };
+      if (!statusResponse.ok) {
+        this.logger.error(`FASHN gagal membaca status try-on (HTTP ${statusResponse.status}).`);
+        throw new BadGatewayException('Tidak dapat membaca status proses FASHN.');
+      }
+      if (statusResult.status === 'completed') {
+        const output = statusResult.output?.[0];
+        if (!output) {
+          throw new BadGatewayException('FASHN selesai tanpa mengirim gambar hasil.');
+        }
+        return { resultImage: output };
+      }
+      if (statusResult.status === 'failed') {
+        const message =
+          typeof statusResult.error === 'string'
+            ? statusResult.error
+            : statusResult.error?.message;
+        this.logger.warn(`FASHN try-on gagal untuk prediction ${predictionId}.`);
+        throw new BadGatewayException(message || 'FASHN gagal memproses gambar.');
+      }
+      if (!['starting', 'in_queue', 'processing'].includes(statusResult.status || '')) {
+        throw new BadGatewayException('FASHN mengembalikan status proses yang tidak dikenal.');
+      }
+    }
+    throw new ServiceUnavailableException(
+      'Pemrosesan Try-On melewati batas waktu. Silakan coba lagi.',
+    );
+  }
+
+  private paymentStatusFor(transactionStatus: string, fraudStatus: string) {
+    if (transactionStatus === 'settlement' || (transactionStatus === 'capture' && fraudStatus === 'accept')) {
+      return 'Dibayar';
+    }
+    if (transactionStatus === 'pending') return 'Menunggu Pembayaran';
+    if (transactionStatus === 'expire') return 'Kedaluwarsa';
+    if (transactionStatus === 'cancel') return 'Dibatalkan';
+    if (transactionStatus === 'deny' || (transactionStatus === 'capture' && fraudStatus === 'deny')) {
+      return 'Pembayaran Ditolak';
+    }
+    return 'Menunggu Pembayaran';
+  }
+
+  private async createMidtransTransaction(order: Order, user: User) {
+    const serverKey = process.env.MIDTRANS_SERVER_KEY;
+    if (!serverKey) {
+      throw new ServiceUnavailableException('Midtrans belum dikonfigurasi pada backend.');
+    }
+
+    const isProduction = process.env.MIDTRANS_IS_PRODUCTION === 'true';
+    const endpoint = isProduction
+      ? 'https://app.midtrans.com/snap/v1/transactions'
+      : 'https://app.sandbox.midtrans.com/snap/v1/transactions';
+    const nameParts = user.name.trim().split(/\s+/);
+    const response = await fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        Accept: 'application/json',
+        Authorization: `Basic ${Buffer.from(`${serverKey}:`).toString('base64')}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        transaction_details: {
+          order_id: order.id,
+          gross_amount: order.total,
+        },
+        item_details: order.items.map(item => ({
+          id: item.itemId,
+          price: item.price,
+          quantity: item.quantity,
+          name: item.title.slice(0, 50),
+        })),
+        customer_details: {
+          first_name: nameParts.shift() || 'FitMatch User',
+          last_name: nameParts.join(' '),
+          email: user.email,
+        },
+      }),
+      signal: AbortSignal.timeout(15000),
+    });
+    const result = await response.json() as { token?: string; redirect_url?: string; error_messages?: string[] };
+    if (!response.ok || !result.token || !result.redirect_url) {
+      this.logger.error(`Midtrans Snap gagal membuat pembayaran (${response.status}).`);
+      throw new ServiceUnavailableException(
+        result.error_messages?.join(', ') || 'Midtrans gagal membuat tautan pembayaran.',
+      );
+    }
+    return result as { token: string; redirect_url: string };
+  }
+
+  private carrierName(code: string) {
+    const names: Record<string, string> = {
+      jnt: 'J&T Express',
+      jne: 'JNE',
+      sicepat: 'SiCepat',
+      anteraja: 'AnterAja',
+      pos: 'Pos Indonesia',
+      tiki: 'TIKI',
+      ninja: 'Ninja Xpress',
+    };
+    return names[code] || code.toUpperCase();
+  }
+
+  private async refreshShipmentTracking(order: Order) {
+    const apiKey = process.env.RAJAONGKIR_API_KEY;
+    if (order.status !== 'Dikirim' || !order.resiNumber || !order.carrierCode) return;
+    if (this.trackingSyncInFlight.has(order.id)) return;
+    const lastSync = Date.parse(order.lastTrackingSyncAt || '');
+    if (Number.isFinite(lastSync) && Date.now() - lastSync < 60_000) return;
+    if (!apiKey) {
+      order.trackingSyncError = 'Tracking ekspedisi belum dikonfigurasi.';
+      return;
+    }
+
+    this.trackingSyncInFlight.add(order.id);
+    order.lastTrackingSyncAt = new Date().toISOString();
+    try {
+      const endpoint = process.env.RAJAONGKIR_TRACKING_URL
+        || 'https://rajaongkir.komerce.id/api/v1/track/waybill';
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          key: apiKey,
+          'Content-Type': 'application/x-www-form-urlencoded',
+          Accept: 'application/json',
+        },
+        body: new URLSearchParams({
+          waybill: order.resiNumber,
+          courier: order.carrierCode,
+        }),
+        signal: AbortSignal.timeout(12000),
+      });
+      const result = await response.json() as {
+        meta?: { status?: string; message?: string; code?: number };
+        data?: {
+          summary?: { status?: string };
+          details?: Array<Record<string, unknown>>;
+          manifest?: Array<Record<string, unknown>>;
+          delivery_status?: { status?: string; pod_receiver?: string };
+        };
+      };
+      if (!response.ok || (result.meta?.status && result.meta.status !== 'success') || !result.data) {
+        throw new Error(result.meta?.message || `RajaOngkir merespons HTTP ${response.status}.`);
+      }
+
+      const trackingData = result.data;
+      const providerStatus = String(
+        trackingData.delivery_status?.status || trackingData.summary?.status || '',
+      );
+      const latestEvent = trackingData.manifest?.[0] || trackingData.details?.[0];
+      const description = String(
+        latestEvent?.waybill_description || latestEvent?.description || providerStatus,
+      ).trim();
+      const location = String(
+        latestEvent?.waybill_position || latestEvent?.location || '',
+      ).trim();
+      const isDelivered = /deliver|diterima|tiba/i.test(providerStatus);
+      const nextStatus = isDelivered ? 'Selesai' : 'Dikirim';
+      const previous = order.trackingHistory[order.trackingHistory.length - 1];
+      if (description && (previous?.description !== description || previous?.status !== nextStatus)) {
+        order.trackingHistory.push({
+          status: isDelivered ? 'Tiba' : 'Update Ekspedisi',
+          description,
+          timestamp: new Date().toISOString(),
+          ...(location ? { location } : {}),
+        });
+      }
+      if (isDelivered) order.status = 'Selesai';
+      order.updatedAt = new Date().toISOString();
+      order.trackingSyncError = undefined;
+      this.save();
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Kesalahan tracking yang tidak diketahui.';
+      order.trackingSyncError = message;
+      this.logger.warn(`Tracking RajaOngkir gagal untuk pesanan ${order.id}: ${message}`);
+      this.save();
+    } finally {
+      this.trackingSyncInFlight.delete(order.id);
+    }
+  }
+
+  private serializeOrder(order: Order, includePaymentUrl = false) {
+    const {
+      paymentToken: _paymentToken,
+      paymentRedirectUrl,
+      ...safeOrder
+    } = order;
+    return {
+      ...safeOrder,
+      ...(includePaymentUrl && paymentRedirectUrl ? { paymentRedirectUrl } : {}),
+    };
   }
 
   getRecommendation(occasion = 'Kasual', mood = 'Santai') { return { recommendation: `Rekomendasi outfit ${occasion} dengan nuansa ${mood} siap dipadukan dari lemari pakaianmu.` }; }

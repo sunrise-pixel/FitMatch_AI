@@ -16,6 +16,7 @@ dependencies:
   url_launcher: ^6.3.0
   material_ui: any
   flutter_markdown: ^0.7.7+1
+  camera: ^0.12.2
 dev_dependencies:
   flutter_test:
     sdk: flutter

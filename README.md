@@ -25,13 +25,14 @@ Autentikasi pada versi ini masih berupa demo lokal dalam memori, bukan backend/d
 
 
 ## Fitur tambahan
-- Chat FitBot menerima foto dari galeri dan mengirim foto ke Gemini untuk mengenali kategori pakaian, warna, motif, serta siluet yang terlihat. Isi `AI_API_KEY` dan `AI_API_URL` pada `.env` agar analisis visual aktif.
-- Checkout mendukung beberapa produk dan kuantitas dalam satu keranjang, satu ID pesanan, dan satu metode pembayaran.
-- Status tracking bergerak otomatis setiap 30 detik dalam mode simulasi. Lokasi yang tampil adalah label tahapan simulasi, bukan GPS kurir langsung.
-- Tracking lokasi kurir sungguhan memerlukan backend serta API/akun ekspedisi (misalnya layanan pelacakan kurir) dan nomor resi valid. Aplikasi prototype ini belum terhubung ke layanan tersebut.
+- Chat FitBot menerima foto dari galeri dan mengirim foto ke backend untuk analisis Gemini. Atur `AI_API_KEY` di `backend/.env`; jangan mengemas kunci API ke aplikasi web.
+- Virtual Try-On • Live AR memakai kamera depan dan mirror preview, pemilihan baju dari galeri, serta overlay torso dengan landmark atau proporsi fallback. Gambar PNG transparan dan foto dengan latar polos didukung; overlay 2D ini bukan simulasi kain 3D atau fitting ukuran. Kamera hanya aktif saat tab Try-On terbuka.
+- Checkout menyimpan satu pesanan untuk beberapa produk ke backend dan membuka pembayaran Midtrans Snap. Status pembayaran hanya berubah setelah webhook Midtrans tervalidasi.
+- Halaman Transaksi & Pengiriman menampilkan progres pembayaran, pengemasan, pengiriman, dan barang tiba. Status disegarkan dari backend setiap 20 detik.
+- Setelah paket diserahkan, Admin mengisi kode kurir dan nomor resi asli. Backend mengambil pembaruan waybill melalui RajaOngkir (maksimal sekali per menit per pesanan); progres tidak lagi dimajukan oleh simulasi lokal.
 
 ## Catatan implementasi
-Data keranjang, transaksi, dan tracking masih tersimpan di memori aplikasi. Untuk penggunaan nyata, pindahkan penyimpanan ke database/backend, proses pembayaran melalui payment gateway, dan gunakan webhook/API ekspedisi. Jangan menaruh API key produksi di aplikasi klien.
+Pesanan disimpan backend lokal JSON. Untuk mengaktifkan integrasi, isi `MIDTRANS_SERVER_KEY` dan `RAJAONGKIR_API_KEY` di `backend/.env`, set webhook Midtrans ke `https://<domain-publik>/api/payments/midtrans/notification`, dan gunakan HTTPS. Mulai di Midtrans Sandbox; jangan menaruh API key di aplikasi Flutter.
 .
 ## Backend NestJS
 Backend tersedia di folder `backend/`. Cara menjalankan dan daftar endpoint ada di [`backend/README.md`](backend/README.md).
@@ -45,3 +46,20 @@ npm run start:dev
 API berjalan di `http://localhost:3000/api`. Untuk Flutter Android Emulator, gunakan `http://10.0.2.2:3000/api`; untuk Flutter Web/Chrome di komputer yang sama, gunakan `http://localhost:3000/api`.
 
 **Penting:** UI Flutter pada ZIP ini masih menggunakan `AuthService` dan `AppData` lokal untuk login, katalog, keranjang, dan transaksi. Backend sudah disiapkan dengan endpoint untuk fitur-fitur tersebut, tetapi belum otomatis terhubung ke seluruh UI Flutter. Perlu tahap integrasi Flutter (mengganti service lokal dengan HTTP API dan menyimpan token) agar perubahan di aplikasi tersimpan di backend.
+
+## Virtual Try-On • Live AR
+
+Dependensi kamera dan pemilih foto:
+
+```powershell
+flutter pub add camera image_picker
+```
+
+`image_picker` sudah tercantum di `pubspec.yaml`; perintah di atas juga dapat digunakan saat menyiapkan proyek baru.
+
+Izin platform:
+- **Android:** `android.permission.CAMERA` sudah ditambahkan ke `AndroidManifest.xml`. Pemilihan foto menggunakan photo picker sistem, sehingga tidak memerlukan izin penyimpanan umum.
+- **iOS:** `NSCameraUsageDescription` dan `NSPhotoLibraryUsageDescription` sudah ditambahkan ke `ios/Runner/Info.plist`. Tidak perlu izin mikrofon karena kamera dijalankan tanpa audio.
+- **Web:** izinkan akses kamera pada browser dan gunakan HTTPS atau `localhost`.
+
+Lifecycle kamera dipantau saat aplikasi masuk latar depan/belakang dan saat tab Try-On tidak aktif. Di Android, data galeri yang terputus akibat pemulihan activity dicoba dipulihkan melalui `retrieveLostData()`.

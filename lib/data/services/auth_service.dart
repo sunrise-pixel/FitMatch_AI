@@ -4,7 +4,10 @@ import 'package:http/http.dart' as http;
 
 import 'app_data.dart';
 
-const String apiBaseUrl = 'http://localhost:3000/api';
+const String apiBaseUrl = String.fromEnvironment(
+  'API_BASE_URL',
+  defaultValue: 'http://localhost:3000/api',
+);
 
 bool _isValidEmail(String email) {
   return RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email.trim());

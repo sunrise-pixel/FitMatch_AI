@@ -52,22 +52,25 @@ class _WardrobePageState extends State<WardrobePage> {
                     clipBehavior: Clip.antiAlias,
                     child: pickedPhoto != null
                         ? Image.file(pickedPhoto!, fit: BoxFit.cover)
-                        : (existing?.imagePath != null
-                            ? (existing!.isLocalFile
-                                ? Image.file(File(existing.imagePath!),
-                                    fit: BoxFit.cover)
-                                : Image.network(existing.imagePath!,
-                                    fit: BoxFit.cover))
-                            : const Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Icon(Icons.add_a_photo_outlined,
-                                      color: orange),
-                                  SizedBox(height: 6),
-                                  Text('Tambah Foto Pakaian (Opsional)',
-                                      style: TextStyle(fontSize: 12)),
-                                ],
-                              )),
+                        : existing?.imageBytes != null
+                            ? Image.memory(existing!.imageBytes!,
+                                fit: BoxFit.cover)
+                            : (existing?.imagePath != null
+                                ? (existing!.isLocalFile
+                                    ? Image.file(File(existing.imagePath!),
+                                        fit: BoxFit.cover)
+                                    : Image.network(existing.imagePath!,
+                                        fit: BoxFit.cover))
+                                : const Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Icon(Icons.add_a_photo_outlined,
+                                          color: orange),
+                                      SizedBox(height: 6),
+                                      Text('Tambah Foto Pakaian (Opsional)',
+                                          style: TextStyle(fontSize: 12)),
+                                    ],
+                                  )),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -132,6 +135,7 @@ class _WardrobePageState extends State<WardrobePage> {
         category,
         colorCtrl.text.trim().isEmpty ? 'Netral' : colorCtrl.text.trim(),
         imagePath: pickedPhoto?.path ?? existing?.imagePath,
+        imageBytes: pickedPhoto != null ? null : existing?.imageBytes,
         isLocalFile:
             pickedPhoto != null ? true : (existing?.isLocalFile ?? false),
       );
@@ -228,17 +232,19 @@ class _WardrobePageState extends State<WardrobePage> {
                 shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14)),
                 child: ListTile(
-                  leading: c.imagePath != null
+                  leading: c.imageBytes != null || c.imagePath != null
                       ? ClipRRect(
                           borderRadius: BorderRadius.circular(8),
                           child: SizedBox(
                             width: 44,
                             height: 44,
-                            child: c.isLocalFile
-                                ? Image.file(File(c.imagePath!),
-                                    fit: BoxFit.cover)
-                                : Image.network(c.imagePath!,
-                                    fit: BoxFit.cover),
+                            child: c.imageBytes != null
+                                ? Image.memory(c.imageBytes!, fit: BoxFit.cover)
+                                : c.isLocalFile
+                                    ? Image.file(File(c.imagePath!),
+                                        fit: BoxFit.cover)
+                                    : Image.network(c.imagePath!,
+                                        fit: BoxFit.cover),
                           ),
                         )
                       : const CircleAvatar(

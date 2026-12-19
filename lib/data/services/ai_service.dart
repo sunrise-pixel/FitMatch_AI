@@ -4,8 +4,10 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import 'auth_service.dart';
+
 class AiService {
-  static const String _apiUrl = 'http://localhost:3000/api/ai/chat';
+  static const String _apiUrl = '$apiBaseUrl/ai/chat';
 
   static Future<String> sendMessage(
     String userMessage,
@@ -59,7 +61,7 @@ class AiService {
     } on TimeoutException {
       return 'Permintaan AI terlalu lama. Coba lagi beberapa saat.';
     } catch (e) {
-      return 'Gagal terhubung ke FitMatch Backend. Pastikan server berjalan di port 3000.';
+      return 'Gagal terhubung ke FitMatch Backend. Pastikan server berjalan.';
     }
   }
 }

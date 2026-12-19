@@ -1,11 +1,12 @@
 import 'package:flutter/foundation.dart';
-import 'dart:async';
+import 'dart:typed_data';
 
 class Clothing {
   final String name;
   final String category;
   final String color;
   final String? imagePath;
+  final Uint8List? imageBytes;
   final bool isLocalFile;
 
   Clothing(
@@ -13,6 +14,7 @@ class Clothing {
     this.category,
     this.color, {
     this.imagePath,
+    this.imageBytes,
     this.isLocalFile = false,
   });
 }
@@ -161,10 +163,7 @@ class AppData extends ChangeNotifier {
   final List<OrderItem> orders = [];
   final Map<String, int> cart = {};
 
-  AppData._() {
-    // Pelacakan otomatis ini adalah simulasi lokal untuk prototipe.
-    Timer.periodic(const Duration(seconds: 30), (_) => _autoAdvanceTracking());
-  }
+  AppData._();
 
   void addToCart(String productId, {int quantity = 1}) {
     if (quantity <= 0) return;
@@ -197,37 +196,6 @@ class AppData extends ChangeNotifier {
         final product = products.firstWhere((p) => p.id == e.key);
         return sum + product.price * e.value;
       });
-
-  void _autoAdvanceTracking() {
-    // Perubahan status otomatis hanya simulasi; lokasi kurir nyata memerlukan API ekspedisi.
-    for (final order in orders) {
-      if (order.status == 'Selesai') continue;
-      final stages = [
-        ('Pesanan Dibuat', 'Pembayaran terverifikasi.', 'Gudang FitMatch'),
-        ('Dikemas', 'Paket sedang disiapkan.', 'Pusat sortir penjual'),
-        (
-          'Dikirim',
-          'Paket dalam perjalanan menuju alamat tujuan.',
-          'Dalam perjalanan'
-        ),
-        ('Selesai', 'Paket telah diterima pembeli.', 'Alamat tujuan'),
-      ];
-      final idx = stages.indexWhere((s) => s.$1 == order.status);
-      if (idx >= 0 && idx < stages.length - 1) {
-        final next = stages[idx + 1];
-        order.status = next.$1;
-        order.trackingHistory.insert(
-            0,
-            TrackingLog(
-              status: next.$1,
-              description: next.$2,
-              timestamp: DateTime.now(),
-              location: next.$3,
-            ));
-      }
-    }
-    notifyListeners();
-  }
 
   // CRUD Lemari User
   void add(Clothing item) {

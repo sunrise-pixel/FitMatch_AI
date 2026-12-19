@@ -24,6 +24,10 @@
 	<string>????</string>
 	<key>CFBundleVersion</key>
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
+	<key>NSCameraUsageDescription</key>
+	<string>FitMatch AI menggunakan kamera depan untuk mencoba pakaian secara langsung.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>FitMatch AI mengakses foto untuk memilih gambar pakaian pada fitur Virtual Try-On.</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>

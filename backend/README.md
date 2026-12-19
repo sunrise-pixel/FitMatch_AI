@@ -42,7 +42,9 @@ Semua endpoint memakai prefix `/api` dan body JSON.
 | DELETE | `/admin/products/:id` | Admin | Hapus produk |
 | POST | `/orders` | Bearer token | Checkout keranjang |
 | GET | `/orders` | Bearer token | Pesanan milik user; admin melihat semua |
-| PATCH | `/admin/orders/:id/status` | Admin | Ubah status pesanan |
+| PATCH | `/admin/orders/:id/status` | Admin | Tandai pesanan telah dikemas atau batalkan |
+| PATCH | `/admin/orders/:id/shipment` | Admin | Isi kurir dan nomor resi asli; mulai tracking RajaOngkir |
+| POST | `/payments/midtrans/notification` | Midtrans | Webhook status pembayaran (signature diverifikasi) |
 | GET | `/weather?lat=-6.87&lon=109.14&adm4=33.76.01.1001` | Publik | Cuaca BMKG |
 | POST | `/ai/recommend` | Publik | Rekomendasi outfit sederhana |
 
@@ -63,6 +65,19 @@ Checkout (header `Authorization: Bearer TOKEN_USER`):
 ```json
 {"items":[{"itemId":"PRD-001","quantity":1}],"paymentMethod":"Transfer Bank"}
 ```
+Checkout membuat transaksi Midtrans Snap dan mengembalikan `paymentRedirectUrl`. UI membuka halaman pembayaran; status pesanan berubah menjadi `Dibayar` hanya setelah webhook Midtrans terverifikasi.
+
+Tandai paket telah disiapkan (header `Authorization: Bearer TOKEN_ADMIN`):
+```json
+{"status":"Dikemas"}
+```
+
+Serahkan ke ekspedisi dan mulai tracking (header `Authorization: Bearer TOKEN_ADMIN`):
+```json
+{"carrierCode":"jnt","resiNumber":"JT123456789"}
+```
+
+Tracking RajaOngkir disinkronkan paling sering sekali setiap 60 detik per pesanan ketika `/orders` diakses. Web app melakukan refresh berkala; status asli tetap bergantung pada resi valid dan respons API RajaOngkir.
 Update status (header `Authorization: Bearer TOKEN_ADMIN`):
 ```json
 {"status":"Dikirim"}
@@ -79,5 +94,7 @@ Kirim token pada request privat dengan header `Authorization: Bearer <token>`.
 - Password disimpan sebagai hash scrypt + salt, bukan teks biasa.
 - Token sesi disimpan di memori proses; setelah server restart, user perlu login kembali.
 - Penyimpanan JSON cocok untuk pengembangan/demo satu server, bukan produksi atau akses serentak skala besar. Untuk produksi, pindahkan ke MySQL/PostgreSQL, gunakan JWT/refresh token atau session store persisten, validasi DTO, rate limiting, HTTPS, dan payment gateway resmi.
-- Checkout hanya mencatat pesanan dan mengurangi stok. Ini belum memproses pembayaran sungguhan atau menghubungi ekspedisi; tracking adalah pembaruan status oleh admin.
+- Isi `MIDTRANS_SERVER_KEY` dengan server key Sandbox dan biarkan `MIDTRANS_IS_PRODUCTION=false` untuk pengujian. Set notification URL pada Midtrans ke `https://<domain-publik>/api/payments/midtrans/notification`; Midtrans tidak dapat mengirim webhook ke localhost.
+- Isi `RAJAONGKIR_API_KEY` dari paket RajaOngkir yang menyediakan tracking waybill dan pastikan `RAJAONGKIR_TRACKING_URL` sesuai endpoint paket akun. Admin harus memasukkan kurir dan AWB/resi asli setelah paket diserahkan.
+- Jangan memasukkan API key rahasia ke aplikasi Flutter. Jangan aktifkan `MIDTRANS_IS_PRODUCTION=true` sebelum URL publik HTTPS, webhook, dan pembayaran Sandbox teruji.
 - Jangan memasukkan API key rahasia ke aplikasi Flutter.

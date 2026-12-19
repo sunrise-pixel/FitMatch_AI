@@ -1,16 +1,194 @@
+import 'dart:async';
+
 import 'package:universal_io/universal_io.dart';
 import 'package:flutter/material.dart';
 import '../../main.dart';
 import '../../data/services/app_data.dart';
 import '../../data/services/auth_service.dart';
+import '../../data/services/order_service.dart';
 import '../admin/admin_add_product_page.dart';
 import '../auth/login_screen.dart';
 
-class AdminDashboard extends StatelessWidget {
+class AdminDashboard extends StatefulWidget {
   const AdminDashboard({super.key});
 
+  @override
+  State<AdminDashboard> createState() => _AdminDashboardState();
+}
+
+class _AdminDashboardState extends State<AdminDashboard> {
+  final List<OrderRecord> _orders = [];
+  Timer? _refreshTimer;
+  bool _ordersLoading = true;
+  String? _ordersError;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadOrders();
+    _refreshTimer = Timer.periodic(
+      const Duration(seconds: 20),
+      (_) => _loadOrders(showLoading: false),
+    );
+  }
+
+  @override
+  void dispose() {
+    _refreshTimer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _loadOrders({bool showLoading = true}) async {
+    if (showLoading && mounted) setState(() => _ordersLoading = true);
+    try {
+      final orders = await OrderService.instance.getOrders();
+      if (!mounted) return;
+      setState(() {
+        _orders
+          ..clear()
+          ..addAll(orders);
+        _ordersError = null;
+        _ordersLoading = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _ordersError = error.toString().replaceFirst('Exception: ', '');
+        _ordersLoading = false;
+      });
+    }
+  }
+
+  Future<void> _setOrderStatus(OrderRecord order, String status) async {
+    try {
+      await OrderService.instance.updateStatus(order.id, status);
+      await _loadOrders(showLoading: false);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+            content: Text('Pesanan ${order.id} diperbarui menjadi $status.')),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Gagal memperbarui pesanan: ${error.toString().replaceFirst('Exception: ', '')}',
+          ),
+        ),
+      );
+    }
+  }
+
+  Future<void> _showShipmentDialog(OrderRecord order) async {
+    final resiController = TextEditingController();
+    String carrierCode = 'jnt';
+    bool saving = false;
+    String? errorText;
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          title: const Text('Serahkan ke ekspedisi'),
+          content: SizedBox(
+            width: 360,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                DropdownButtonFormField<String>(
+                  initialValue: carrierCode,
+                  decoration: const InputDecoration(labelText: 'Kurir'),
+                  items: const [
+                    DropdownMenuItem(value: 'jnt', child: Text('J&T Express')),
+                    DropdownMenuItem(value: 'jne', child: Text('JNE')),
+                    DropdownMenuItem(value: 'sicepat', child: Text('SiCepat')),
+                    DropdownMenuItem(
+                        value: 'anteraja', child: Text('AnterAja')),
+                    DropdownMenuItem(
+                        value: 'pos', child: Text('Pos Indonesia')),
+                    DropdownMenuItem(value: 'tiki', child: Text('TIKI')),
+                    DropdownMenuItem(
+                        value: 'ninja', child: Text('Ninja Xpress')),
+                  ],
+                  onChanged: saving
+                      ? null
+                      : (value) => setDialogState(
+                            () => carrierCode = value ?? 'jnt',
+                          ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: resiController,
+                  enabled: !saving,
+                  decoration: const InputDecoration(
+                    labelText: 'Nomor resi / AWB',
+                    hintText: 'Masukkan nomor dari ekspedisi',
+                  ),
+                ),
+                if (errorText != null) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    errorText!,
+                    style: const TextStyle(color: Colors.red, fontSize: 12),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: saving ? null : () => Navigator.pop(dialogContext),
+              child: const Text('Batal'),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: orange),
+              onPressed: saving
+                  ? null
+                  : () async {
+                      if (resiController.text.trim().length < 5) {
+                        setDialogState(
+                          () => errorText = 'Masukkan nomor resi yang valid.',
+                        );
+                        return;
+                      }
+                      setDialogState(() {
+                        saving = true;
+                        errorText = null;
+                      });
+                      try {
+                        await OrderService.instance.setShipment(
+                          orderId: order.id,
+                          carrierCode: carrierCode,
+                          resiNumber: resiController.text.trim(),
+                        );
+                        if (!dialogContext.mounted) return;
+                        Navigator.pop(dialogContext);
+                        await _loadOrders(showLoading: false);
+                      } catch (error) {
+                        setDialogState(() {
+                          saving = false;
+                          errorText =
+                              error.toString().replaceFirst('Exception: ', '');
+                        });
+                      }
+                    },
+              child: saving
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Text('Simpan & kirim'),
+            ),
+          ],
+        ),
+      ),
+    );
+    resiController.dispose();
+  }
+
   Future<void> _logout(BuildContext context) async {
-    AuthService.instance.logout();
+    await AuthService.instance.logout();
     Navigator.of(context).pushAndRemoveUntil(
       MaterialPageRoute(builder: (_) => const LoginScreen()),
       (route) => false,
@@ -50,7 +228,9 @@ class AdminDashboard extends StatelessWidget {
         final data = AppData.I;
         final totalStock =
             data.products.fold<int>(0, (sum, p) => sum + p.stock);
-        final revenue = data.orders.fold<int>(0, (sum, o) => sum + o.price);
+        final revenue = _orders
+            .where((order) => order.paymentStatus == 'Dibayar')
+            .fold<int>(0, (sum, order) => sum + order.total);
 
         return Scaffold(
           appBar: AppBar(
@@ -113,7 +293,7 @@ class AdminDashboard extends StatelessWidget {
                       icon: Icons.inventory_2_outlined),
                   _StatCard(
                       title: 'Transaksi',
-                      value: '${data.orders.length}',
+                      value: '${_orders.length}',
                       icon: Icons.receipt_long),
                   _StatCard(
                       title: 'Nilai Transaksi',
@@ -209,7 +389,23 @@ class AdminDashboard extends StatelessWidget {
                   style: TextStyle(
                       fontSize: 18, fontWeight: FontWeight.w800, color: ink)),
               const SizedBox(height: 10),
-              if (data.orders.isEmpty)
+              if (_ordersLoading && _orders.isEmpty)
+                const Card(
+                  color: Colors.white,
+                  child: Padding(
+                    padding: EdgeInsets.all(18),
+                    child: Center(child: CircularProgressIndicator()),
+                  ),
+                )
+              else if (_ordersError != null)
+                Card(
+                  color: Colors.white,
+                  child: Padding(
+                    padding: const EdgeInsets.all(18),
+                    child: Text('Gagal memuat pesanan: $_ordersError'),
+                  ),
+                )
+              else if (_orders.isEmpty)
                 const Card(
                   color: Colors.white,
                   child: Padding(
@@ -218,31 +414,26 @@ class AdminDashboard extends StatelessWidget {
                   ),
                 )
               else
-                ...data.orders.map((order) => Card(
+                ..._orders.map((order) => Card(
                       color: Colors.white,
                       child: ListTile(
-                        title: Text(order.title,
-                            style:
-                                const TextStyle(fontWeight: FontWeight.bold)),
+                        title: Text(
+                          order.items.isEmpty
+                              ? order.id
+                              : order.items
+                                  .map((item) => item.title)
+                                  .join(', '),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontWeight: FontWeight.bold),
+                        ),
                         subtitle: Text(
-                            '${order.orderId} • ${order.status}\n${order.paymentMethod} • Rp${_formatMoney(order.price)}'),
+                          '${order.id} • ${order.status}\n'
+                          '${order.paymentStatus} • Rp${_formatMoney(order.total)}'
+                          '${order.resiNumber.isEmpty ? '' : '\n${order.carrierName ?? ''} • ${order.resiNumber}'}',
+                        ),
                         isThreeLine: true,
-                        trailing: order.status == 'Selesai'
-                            ? const Icon(Icons.check_circle,
-                                color: Colors.green)
-                            : IconButton(
-                                tooltip: 'Perbarui status',
-                                icon: const Icon(Icons.local_shipping_outlined,
-                                    color: orange),
-                                onPressed: () {
-                                  data.advanceTracking(order.orderId);
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(
-                                        content:
-                                            Text('Status pesanan diperbarui.')),
-                                  );
-                                },
-                              ),
+                        trailing: _orderAction(order),
                       ),
                     )),
               const SizedBox(height: 16),
@@ -256,6 +447,34 @@ class AdminDashboard extends StatelessWidget {
         );
       },
     );
+  }
+
+  Widget? _orderAction(OrderRecord order) {
+    if (order.status == 'Dibayar') {
+      return IconButton(
+        tooltip: 'Tandai dikemas',
+        icon: const Icon(Icons.inventory_2_outlined, color: orange),
+        onPressed: () => _setOrderStatus(order, 'Dikemas'),
+      );
+    }
+    if (order.status == 'Dikemas') {
+      return IconButton(
+        tooltip: 'Masukkan resi dan kirim',
+        icon: const Icon(Icons.local_shipping_outlined, color: orange),
+        onPressed: () => _showShipmentDialog(order),
+      );
+    }
+    if (order.status == 'Selesai') {
+      return const Icon(Icons.check_circle, color: Colors.green);
+    }
+    if (order.status == 'Dikirim') {
+      return IconButton(
+        tooltip: 'Perbarui status tracking',
+        icon: const Icon(Icons.refresh, color: orange),
+        onPressed: () => _loadOrders(),
+      );
+    }
+    return null;
   }
 
   static String _formatMoney(int value) => value

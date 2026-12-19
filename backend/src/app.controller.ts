@@ -77,9 +77,38 @@ export class AppController {
     return this.service.checkout(this.service.authenticate(auth), b);
   }
 
+  @Post('orders/:id/payment-link')
+  paymentLink(@Headers('authorization') auth: string, @Param('id') id: string) {
+    return this.service.getPaymentLink(id, this.service.authenticate(auth));
+  }
+
+  @Post('payments/midtrans/notification')
+  midtransNotification(@Body() body: Record<string, unknown>) {
+    return this.service.handleMidtransNotification(body);
+  }
+
+  @Post('ai/virtual-try-on')
+  virtualTryOn(
+    @Headers('authorization') auth: string,
+    @Body() body: { modelImage?: string; garmentImage?: string },
+  ) {
+    this.service.authenticate(auth, 'user');
+    return this.service.runVirtualTryOn(body);
+  }
+
   @Get('orders')
   orders(@Headers('authorization') auth: string) {
     return this.service.getOrders(this.service.authenticate(auth));
+  }
+
+  @Patch('admin/orders/:id/shipment')
+  updateShipment(
+    @Headers('authorization') auth: string,
+    @Param('id') id: string,
+    @Body() body: { carrierCode?: string; resiNumber?: string },
+  ) {
+    this.service.authenticate(auth, 'admin');
+    return this.service.updateOrderShipment(id, body);
   }
 
   @Patch('admin/orders/:id/status')
