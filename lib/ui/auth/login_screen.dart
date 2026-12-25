@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../main.dart';
 import '../admin/admin_dashboard.dart';
 import '../../data/services/auth_service.dart';
+import '../../data/services/firebase_auth_service.dart';
 import '../auth/register_screen.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -59,6 +60,29 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
+  Future<void> _handleGoogleLogin() async {
+    setState(() => _isLoading = true);
+    final error = await AuthService.instance.loginWithGoogle();
+
+    if (!mounted) return;
+    setState(() => _isLoading = false);
+
+    if (error != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(error),
+          backgroundColor: Colors.red.shade700,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute(builder: (_) => const MainShell()),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -66,7 +90,9 @@ class _LoginScreenState extends State<LoginScreen> {
         child: Center(
           child: SingleChildScrollView(
             padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-            child: Form(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: Form(
               key: _formKey,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -124,9 +150,9 @@ class _LoginScreenState extends State<LoginScreen> {
                       Expanded(
                         child: ChoiceChip(
                           avatar: const Icon(
-                              Icons.admin_panel_settings_outlined,
+                              Icons.code_rounded,
                               size: 18),
-                          label: const Text('Admin'),
+                          label: const Text('Developer'),
                           selected: _selectedRole == 'admin',
                           onSelected: _isLoading
                               ? null
@@ -239,6 +265,36 @@ class _LoginScreenState extends State<LoginScreen> {
                             ),
                     ),
                   ),
+                  const SizedBox(height: 10),
+                  OutlinedButton.icon(
+                    onPressed: _isLoading ||
+                            _selectedRole == 'admin' ||
+                            !FirebaseAuthService.isReady
+                        ? null
+                        : _handleGoogleLogin,
+                    icon: const Icon(Icons.g_mobiledata, size: 24),
+                    label: const Text('Lanjutkan dengan Google'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: ink,
+                      minimumSize: const Size.fromHeight(48),
+                      side: BorderSide(
+                          color: Colors.black.withValues(alpha: 0.14)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                  ),
+                  if (!FirebaseAuthService.isReady) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      FirebaseAuthService.setupMessage,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontSize: 10,
+                        color: Colors.black54,
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 18),
                   Container(
                     padding: const EdgeInsets.all(12),
@@ -281,6 +337,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     ],
                   ),
                 ],
+              ),
               ),
             ),
           ),

@@ -42,6 +42,7 @@
   function drawGarment(
     canvas,
     garment,
+    garmentCategory,
     landmarks,
     video,
     width,
@@ -77,22 +78,30 @@
       return { tracked: false, smoothedPoints: null };
     }
 
-    const shoulderWidth = Math.abs(rightShoulder.x - leftShoulder.x);
-    const shoulderY = (leftShoulder.y + rightShoulder.y) / 2;
+    const normalizedShoulderWidth = Math.abs(
+      rightShoulder.x - leftShoulder.x,
+    );
+    const normalizedShoulderY = (leftShoulder.y + rightShoulder.y) / 2;
     const rawLeftHip = landmarks[23];
     const rawRightHip = landmarks[24];
     const leftHip = isValidPoint(rawLeftHip, 0.35)
       ? rawLeftHip
       : {
           x: leftShoulder.x + (rightShoulder.x - leftShoulder.x) * 0.08,
-          y: Math.min(1.15, shoulderY + Math.max(0.32, shoulderWidth * 1.35)),
+          y: Math.min(
+            1.15,
+            normalizedShoulderY + Math.max(0.32, normalizedShoulderWidth * 1.35),
+          ),
           visibility: 0.8,
         };
     const rightHip = isValidPoint(rawRightHip, 0.35)
       ? rawRightHip
       : {
           x: rightShoulder.x - (rightShoulder.x - leftShoulder.x) * 0.08,
-          y: Math.min(1.15, shoulderY + Math.max(0.32, shoulderWidth * 1.35)),
+          y: Math.min(
+            1.15,
+            normalizedShoulderY + Math.max(0.32, normalizedShoulderWidth * 1.35),
+          ),
           visibility: 0.8,
         };
 
@@ -207,6 +216,7 @@
     canvas.dataset.error = '';
     canvas.dataset.tracking = 'false';
     let garment = null;
+    let garmentCategory = 'top';
     let busy = false;
     let stopped = false;
     let smoothedPoints = null;
@@ -239,6 +249,7 @@
       const result = drawGarment(
         canvas,
         garment,
+        garmentCategory,
         results.poseLandmarks,
         video,
         width,
@@ -263,8 +274,11 @@
     }, 100);
 
     return {
-      setGarment(image) {
+      setGarment(image, category) {
         garment = image;
+        if (category) {
+          garmentCategory = category;
+        }
       },
       stop() {
         stopped = true;
@@ -272,5 +286,35 @@
         pose.close();
       },
     };
+  };
+
+  window.fitmatchCaptureTryOn = function fitmatchCaptureTryOn(video, overlayCanvas) {
+    if (!video || video.videoWidth <= 0 || video.videoHeight <= 0) {
+      return null;
+    }
+    const bounds = overlayCanvas.getBoundingClientRect();
+    const width = Math.max(1, Math.round(bounds.width || video.videoWidth));
+    const height = Math.max(1, Math.round(bounds.height || video.videoHeight));
+    const out = document.createElement('canvas');
+    out.width = width;
+    out.height = height;
+    const ctx = out.getContext('2d');
+
+    const scale = Math.max(width / video.videoWidth, height / video.videoHeight);
+    const drawW = video.videoWidth * scale;
+    const drawH = video.videoHeight * scale;
+    const offsetX = (width - drawW) / 2;
+    const offsetY = (height - drawH) / 2;
+
+    ctx.save();
+    ctx.translate(width, 0);
+    ctx.scale(-1, 1);
+    ctx.drawImage(video, offsetX, offsetY, drawW, drawH);
+    ctx.restore();
+
+    if (overlayCanvas && overlayCanvas.width > 0 && overlayCanvas.height > 0) {
+      ctx.drawImage(overlayCanvas, 0, 0, width, height);
+    }
+    return out.toDataURL('image/png');
   };
 })();

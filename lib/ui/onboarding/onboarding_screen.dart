@@ -284,7 +284,7 @@ class _SlideWardrobePreview extends StatelessWidget {
                           color: const Color(0xFFF5F6FA),
                           borderRadius: BorderRadius.circular(16),
                         ),
-                        padding: const EdgeInsets.all(10),
+                        padding: const EdgeInsets.all(6),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -317,7 +317,7 @@ class _SlideWardrobePreview extends StatelessWidget {
                                 ],
                               ),
                             ),
-                            const SizedBox(height: 8),
+                            const SizedBox(height: 4),
                             const Text(
                               'Semua Pakaian',
                               style: TextStyle(
@@ -343,7 +343,7 @@ class _SlideWardrobePreview extends StatelessWidget {
                           color: const Color(0xFFE0ECFF),
                           borderRadius: BorderRadius.circular(16),
                         ),
-                        padding: const EdgeInsets.all(10),
+                        padding: const EdgeInsets.all(6),
                         child: const Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -356,7 +356,7 @@ class _SlideWardrobePreview extends StatelessWidget {
                                 ),
                               ),
                             ),
-                            SizedBox(height: 8),
+                            SizedBox(height: 4),
                             Text(
                               'Koleksi Musim...',
                               style: TextStyle(

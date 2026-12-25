@@ -14,7 +14,8 @@
       "email": "demo@fitmatch.ai",
       "passwordHash": "b655b2878e923366849215e85eda08ab:767e9d3c0c5ec8ce58c4d21c30afd5d8ce711fab38107ab5e500a4aef2a9509b5872c92b4147ce67963454e560f45dd7284898f31e76fed348acc29b98bf7c88",
       "role": "user",
-      "createdAt": "2026-12-17T01:17:22.006Z"
+      "createdAt": "2026-12-17T01:17:22.006Z",
+      "username": "maula_adiba"
     }
   ],
   "products": [
@@ -75,5 +76,13 @@
       "updatedAt": "2026-12-17T01:17:22.006Z"
     }
   ],
-  "orders": []
+  "orders": [],
+  "categories": [],
+  "activities": [],
+  "reports": [],
+  "config": {
+    "platformName": "FitMatch AI",
+    "supportEmail": "",
+    "maintenanceMode": false
+  }
 }

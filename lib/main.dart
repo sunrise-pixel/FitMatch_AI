@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:http/http.dart' as http;
@@ -7,7 +8,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'ui/onboarding/onboarding_screen.dart';
 import 'data/services/app_data.dart';
+import 'data/services/catalog_service.dart';
 import 'data/services/auth_service.dart';
+import 'data/services/firebase_auth_service.dart';
 import 'data/services/session_storage.dart';
 import 'data/services/ai_service.dart';
 import 'data/services/order_service.dart';
@@ -27,6 +30,7 @@ Future<void> main() async {
       // The app still works with built-in fallback recommendations.
     }
   }
+  await FirebaseAuthService.initialize();
   final restored = await AuthService.instance.restoreSession();
   runApp(FitMatchApp(initialLoggedIn: restored));
 }
@@ -121,7 +125,7 @@ void showCheckoutDialog(BuildContext context, ProductItem product) {
                           }
                         }
                         data.clearCart();
-                        Navigator.pop(ctx);
+                        if (ctx.mounted) Navigator.pop(ctx);
 
                         final paymentUrl = order.paymentRedirectUrl;
                         final opened = paymentUrl != null &&
@@ -192,6 +196,8 @@ class MainShell extends StatefulWidget {
 
 class _MainShellState extends State<MainShell> {
   int index = 0;
+  Timer? _catalogRefreshTimer;
+  bool _catalogErrorShown = false;
 
   @override
   void initState() {
@@ -200,7 +206,39 @@ class _MainShellState extends State<MainShell> {
     if (savedTab != null && savedTab >= 0 && savedTab <= 5) {
       index = savedTab;
     }
+    _refreshCatalog();
+    _catalogRefreshTimer = Timer.periodic(
+      const Duration(seconds: 30),
+      (_) => _refreshCatalog(),
+    );
   }
+
+  @override
+  void dispose() {
+    _catalogRefreshTimer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _refreshCatalog() async {
+    try {
+      await CatalogService.instance.refreshProducts();
+      _catalogErrorShown = false;
+    } catch (error) {
+      if (!mounted || _catalogErrorShown) return;
+      _catalogErrorShown = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Katalog online belum tersinkron. Produk lokal tetap tersedia. $error',
+            ),
+          ),
+        );
+      });
+    }
+  }
+
   List<Widget> get pages => [
         const HomePage(),
         const ExplorePage(),
@@ -1176,7 +1214,7 @@ class _ChatPageState extends State<ChatPage> {
     {
       'from': 'ai',
       'text':
-          'Hai! Aku FitBot, personal fashion assistant kamu yang terhubung ke API AI (.env). Mau cari outfit untuk aktivitas apa hari ini?'
+          'Hai! Aku FitBot, asisten fashion kamu. Mau cari outfit untuk aktivitas apa hari ini?'
     },
   ];
   bool _isTyping = false;
@@ -1292,7 +1330,7 @@ class _ChatPageState extends State<ChatPage> {
                           Text(
                             _isTyping
                                 ? 'Sedang mengetik...'
-                                : 'Terhubung via .env API • Online',
+                                : 'Asisten fashion FitMatch • Online',
                             style: const TextStyle(
                                 color: Colors.green, fontSize: 12),
                           ),

@@ -63,3 +63,27 @@ Izin platform:
 - **Web:** izinkan akses kamera pada browser dan gunakan HTTPS atau `localhost`.
 
 Lifecycle kamera dipantau saat aplikasi masuk latar depan/belakang dan saat tab Try-On tidak aktif. Di Android, data galeri yang terputus akibat pemulihan activity dicoba dipulihkan melalui `retrieveLostData()`.
+
+## Portal Mitra dan Developer (Flutter Web)
+
+Aplikasi User tetap menggunakan `lib/main.dart`. Dua portal web terpisah memakai entrypoint Dart sendiri dan backend NestJS yang sama:
+
+```powershell
+# Terminal 1: backend dari folder backend
+npm run start:dev
+
+# Terminal 2: website Mitra
+flutter run -d chrome -t lib\portals\partner_main.dart --dart-define=API_BASE_URL=http://localhost:3000/api
+
+# Terminal lain: website Developer
+flutter run -d chrome -t lib\portals\developer_main.dart --dart-define=API_BASE_URL=http://localhost:3000/api
+```
+
+Untuk deployment, build secara terpisah agar artefak User tidak tertimpa:
+
+```powershell
+flutter build web -t lib\portals\partner_main.dart -o build\partner_web --dart-define=API_BASE_URL=https://api.example.com/api
+flutter build web -t lib\portals\developer_main.dart -o build\developer_web --dart-define=API_BASE_URL=https://api.example.com/api
+```
+
+Mitra mendaftar dari portal dan baru dapat login setelah disetujui Developer. Developer login menggunakan akun `admin` backend yang sudah dikonfigurasi; pembuatan akun Developer tidak dibuka melalui registrasi publik. Data portal berbagi `backend/data/fitmatch.json`; foto unggahan disimpan di `backend/uploads/`. Rincian API dan batasan penyimpanan lokal ada di [`backend/README.md`](backend/README.md).

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:html' as html;
 import 'dart:js_util' as js_util;
 import 'dart:math' as math;
@@ -8,6 +9,7 @@ import 'dart:ui_web' as ui_web;
 import 'package:flutter/widgets.dart';
 
 import 'background_removal.dart';
+import 'live_camera_controller.dart';
 
 final Map<String, html.DivElement> _cameraElements = {};
 final Set<String> _registeredViewTypes = {};
@@ -22,6 +24,8 @@ class LiveCameraPreview extends StatefulWidget {
     required this.onGarmentReady,
     required this.garmentBytes,
     required this.garmentMimeType,
+    this.garmentCategory = 'top',
+    this.controller,
   });
 
   final VoidCallback onReady;
@@ -30,6 +34,8 @@ class LiveCameraPreview extends StatefulWidget {
   final ValueChanged<bool> onGarmentReady;
   final Uint8List? garmentBytes;
   final String garmentMimeType;
+  final String garmentCategory;
+  final LiveCameraController? controller;
 
   @override
   State<LiveCameraPreview> createState() => _LiveCameraPreviewState();
@@ -89,6 +95,10 @@ class _LiveCameraPreviewState extends State<LiveCameraPreview> {
     }
     unawaited(_loadGarment());
     unawaited(_startCamera(video));
+    widget.controller?.attach(
+      onCapture: _captureComposite,
+      onDownload: _downloadBytes,
+    );
   }
 
   @override
@@ -121,7 +131,8 @@ class _LiveCameraPreviewState extends State<LiveCameraPreview> {
       if (!mounted) return;
       final message = error.toString();
       _stopCameraStream();
-      _trackingTimer?.cancel();
+      widget.controller?.detach();
+    _trackingTimer?.cancel();
       _clearGarment();
       _setBodyTracked(false);
       if (message.contains('NotAllowedError') ||
@@ -153,7 +164,11 @@ class _LiveCameraPreviewState extends State<LiveCameraPreview> {
     );
     _pose = await js_util.promiseToFuture<dynamic>(promise);
     if (_garmentImage != null) {
-      js_util.callMethod<void>(_pose, 'setGarment', [_garmentImage]);
+      js_util.callMethod<void>(
+        _pose,
+        'setGarment',
+        [_garmentImage, widget.garmentCategory],
+      );
     }
     _trackingTimer = Timer.periodic(
       const Duration(milliseconds: 250),
@@ -164,7 +179,8 @@ class _LiveCameraPreviewState extends State<LiveCameraPreview> {
   void _syncTrackingState() {
     final error = _garmentCanvas.getAttribute('data-error');
     if (error != null && error.isNotEmpty) {
-      _trackingTimer?.cancel();
+      widget.controller?.detach();
+    _trackingTimer?.cancel();
       _trackingTimer = null;
       if (_pose != null) {
         js_util.callMethod<void>(_pose, 'stop', []);
@@ -315,6 +331,7 @@ class _LiveCameraPreviewState extends State<LiveCameraPreview> {
 
   @override
   void dispose() {
+    widget.controller?.detach();
     _trackingTimer?.cancel();
     if (_pose != null) {
       js_util.callMethod<void>(_pose, 'stop', []);
@@ -323,6 +340,33 @@ class _LiveCameraPreviewState extends State<LiveCameraPreview> {
     _revokeGarmentUrl();
     _cameraElements.remove(_viewType);
     super.dispose();
+  }
+
+  Future<Uint8List?> _captureComposite() async {
+    try {
+      final dataUrl = js_util.callMethod<String?>(
+        html.window,
+        'fitmatchCaptureTryOn',
+        [_video, _garmentCanvas],
+      );
+      if (dataUrl == null || !dataUrl.contains(',')) return null;
+      final base64Part = dataUrl.split(',').last;
+      return base64Decode(base64Part);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  void _downloadBytes(Uint8List bytes, String filename) {
+    final blob = html.Blob([bytes], 'image/png');
+    final url = html.Url.createObjectUrlFromBlob(blob);
+    final anchor = html.AnchorElement(href: url)
+      ..setAttribute('download', filename)
+      ..style.display = 'none';
+    html.document.body?.children.add(anchor);
+    anchor.click();
+    anchor.remove();
+    html.Url.revokeObjectUrl(url);
   }
 
   @override

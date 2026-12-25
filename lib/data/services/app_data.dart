@@ -61,6 +61,39 @@ class TrackingLog {
   });
 }
 
+class ShippingAddress {
+  final String id;
+  final String recipientName;
+  final String phone;
+  final String region;
+  final String fullAddress;
+  final String postalCode;
+  final String label;
+  final bool isDefault;
+
+  const ShippingAddress({
+    required this.id,
+    required this.recipientName,
+    required this.phone,
+    required this.region,
+    required this.fullAddress,
+    required this.postalCode,
+    required this.label,
+    required this.isDefault,
+  });
+
+  ShippingAddress copyWith({bool? isDefault}) => ShippingAddress(
+        id: id,
+        recipientName: recipientName,
+        phone: phone,
+        region: region,
+        fullAddress: fullAddress,
+        postalCode: postalCode,
+        label: label,
+        isDefault: isDefault ?? this.isDefault,
+      );
+}
+
 class OrderItem {
   final String orderId;
   final String itemId;
@@ -92,7 +125,10 @@ class AppData extends ChangeNotifier {
 
   String name = 'Maula Adiba Mufadol';
   String style = 'Casual & Minimalist';
+  String language = 'Bahasa Indonesia';
+  Uint8List? profileImageBytes;
   bool notifications = true;
+  final List<ShippingAddress> shippingAddresses = [];
 
   final List<Clothing> clothes = [
     Clothing('Kemeja linen sage', 'Atasan', 'Sage'),
@@ -162,8 +198,40 @@ class AppData extends ChangeNotifier {
 
   final List<OrderItem> orders = [];
   final Map<String, int> cart = {};
+  final Set<String> _remoteCatalogIds = {};
+  final Set<String> _locallyModifiedCatalogIds = {};
+  final Set<String> _locallyDeletedCatalogIds = {};
 
-  AppData._();
+  AppData._() {
+    _remoteCatalogIds.addAll(products.map((product) => product.id));
+  }
+
+  void mergeRemoteCatalog(List<ProductItem> remoteProducts) {
+    final incomingIds = remoteProducts.map((product) => product.id).toSet();
+    products.removeWhere(
+      (product) =>
+          _remoteCatalogIds.contains(product.id) &&
+          !incomingIds.contains(product.id) &&
+          !_locallyModifiedCatalogIds.contains(product.id) &&
+          !_locallyDeletedCatalogIds.contains(product.id),
+    );
+    for (final remote in remoteProducts) {
+      if (_locallyModifiedCatalogIds.contains(remote.id) ||
+          _locallyDeletedCatalogIds.contains(remote.id)) {
+        continue;
+      }
+      final index = products.indexWhere((product) => product.id == remote.id);
+      if (index == -1) {
+        products.insert(0, remote);
+      } else {
+        products[index] = remote;
+      }
+    }
+    _remoteCatalogIds
+      ..clear()
+      ..addAll(incomingIds);
+    notifyListeners();
+  }
 
   void addToCart(String productId, {int quantity = 1}) {
     if (quantity <= 0) return;
@@ -228,6 +296,55 @@ class AppData extends ChangeNotifier {
     notifyListeners();
   }
 
+  void setLanguage(String newLanguage) {
+    language = newLanguage;
+    notifyListeners();
+  }
+
+  void setProfileImage(Uint8List? imageBytes) {
+    profileImageBytes = imageBytes;
+    notifyListeners();
+  }
+
+  void saveShippingAddress(ShippingAddress address) {
+    final existingIndex =
+        shippingAddresses.indexWhere((saved) => saved.id == address.id);
+    if (existingIndex == -1) {
+      shippingAddresses.add(address);
+    } else {
+      shippingAddresses[existingIndex] = address;
+    }
+
+    if (address.isDefault ||
+        !shippingAddresses.any((saved) => saved.isDefault)) {
+      for (var index = 0; index < shippingAddresses.length; index++) {
+        shippingAddresses[index] = shippingAddresses[index].copyWith(
+          isDefault: shippingAddresses[index].id == address.id,
+        );
+      }
+    }
+    notifyListeners();
+  }
+
+  void setDefaultShippingAddress(String addressId) {
+    for (var index = 0; index < shippingAddresses.length; index++) {
+      shippingAddresses[index] = shippingAddresses[index].copyWith(
+        isDefault: shippingAddresses[index].id == addressId,
+      );
+    }
+    notifyListeners();
+  }
+
+  void removeShippingAddress(String addressId) {
+    final removedDefault = shippingAddresses
+        .any((address) => address.id == addressId && address.isDefault);
+    shippingAddresses.removeWhere((address) => address.id == addressId);
+    if (removedDefault && shippingAddresses.isNotEmpty) {
+      shippingAddresses[0] = shippingAddresses[0].copyWith(isDefault: true);
+    }
+    notifyListeners();
+  }
+
   // Admin CRUD: CREATE
   void addProductByAdmin({
     required String title,
@@ -274,6 +391,7 @@ class AppData extends ChangeNotifier {
   }) {
     final idx = products.indexWhere((p) => p.id == id);
     if (idx == -1) return;
+    _locallyModifiedCatalogIds.add(id);
     final old = products[idx];
     products[idx] = ProductItem(
       id: old.id,
@@ -293,6 +411,9 @@ class AppData extends ChangeNotifier {
 
   // Admin CRUD: DELETE
   void deleteProductByAdmin(String id) {
+    if (_remoteCatalogIds.contains(id)) {
+      _locallyDeletedCatalogIds.add(id);
+    }
     products.removeWhere((p) => p.id == id);
     notifyListeners();
   }

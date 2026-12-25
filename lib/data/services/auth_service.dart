@@ -1,8 +1,11 @@
+import 'dart:async';
 import 'dart:convert';
 
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:http/http.dart' as http;
 
 import 'app_data.dart';
+import 'firebase_auth_service.dart';
 import 'session_storage.dart';
 
 const String apiBaseUrl = String.fromEnvironment(
@@ -16,13 +19,19 @@ bool _isValidEmail(String email) {
 
 class UserAccount {
   final String name;
+  final String username;
   final String email;
+  final String? phoneNumber;
+  final bool emailVerified;
   final String password;
   final String role;
 
   const UserAccount({
     required this.name,
+    required this.username,
     required this.email,
+    this.phoneNumber,
+    this.emailVerified = false,
     required this.password,
     this.role = 'user',
   });
@@ -71,7 +80,10 @@ class AuthService {
   UserAccount _userFromJson(Map<String, dynamic> json) {
     return UserAccount(
       name: json['name']?.toString() ?? '',
+      username: json['username']?.toString() ?? '',
       email: json['email']?.toString() ?? '',
+      phoneNumber: json['phoneNumber']?.toString(),
+      emailVerified: json['emailVerified'] == true,
       password: '',
       role: json['role']?.toString() ?? 'user',
     );
@@ -186,6 +198,126 @@ class AuthService {
     }
   }
 
+  Future<String?> loginWithGoogle() async {
+    if (!FirebaseAuthService.isReady) {
+      return FirebaseAuthService.setupMessage;
+    }
+
+    try {
+      final credential = await FirebaseAuthService.signInWithGoogle();
+      final user = credential.user;
+      if (user == null) {
+        return 'Google tidak mengembalikan akun yang dapat digunakan.';
+      }
+
+      final idToken = await user.getIdToken();
+      if (idToken == null || idToken.isEmpty) {
+        return 'Firebase tidak mengembalikan ID token.';
+      }
+
+      return await _exchangeFirebaseToken(idToken);
+    } on FirebaseAuthException catch (error) {
+      if (error.code == 'popup-closed-by-user' ||
+          error.code == 'cancelled-popup-request' ||
+          error.code == 'canceled') {
+        return 'Login Google dibatalkan.';
+      }
+      return error.message ?? 'Login Google gagal (${error.code}).';
+    } on http.ClientException {
+      return 'Backend FitMatch tidak dapat dijangkau.';
+    } on TimeoutException {
+      return 'Backend tidak merespons. Coba lagi.';
+    } on FormatException {
+      return 'Backend mengirim respons yang tidak valid.';
+    }
+  }
+
+  Future<String?> _exchangeFirebaseToken(String idToken) async {
+    final response = await http
+        .post(
+          Uri.parse('$apiBaseUrl/auth/firebase/google'),
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({'idToken': idToken}),
+        )
+        .timeout(const Duration(seconds: 15));
+
+    final data = _decodeResponse(response);
+    if (response.statusCode != 200 && response.statusCode != 201) {
+      return _errorMessage(data);
+    }
+
+    _saveUser(data);
+    return null;
+  }
+
+  Future<String?> refreshFirebaseProfile() async {
+    try {
+      await FirebaseAuthService.reloadCurrentUser();
+      final user = FirebaseAuthService.currentUser;
+      if (user == null) return 'Akun Firebase belum terhubung.';
+      if (_token == null || _token!.isEmpty) {
+        return 'Sesi backend tidak tersedia. Masuk kembali.';
+      }
+
+      final idToken = await user.getIdToken(true);
+      if (idToken == null || idToken.isEmpty) {
+        return 'Firebase tidak mengembalikan ID token.';
+      }
+      final response = await http
+          .patch(
+            Uri.parse('$apiBaseUrl/auth/firebase/profile'),
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': 'Bearer $_token',
+            },
+            body: jsonEncode({'idToken': idToken}),
+          )
+          .timeout(const Duration(seconds: 15));
+      final data = _decodeResponse(response);
+      if (response.statusCode != 200) return _errorMessage(data);
+      _currentUser = _userFromJson(data);
+      return null;
+    } on FirebaseAuthException catch (error) {
+      return error.message ?? 'Profil Firebase gagal diperbarui.';
+    } on http.ClientException {
+      return 'Backend FitMatch tidak dapat dijangkau.';
+    } on TimeoutException {
+      return 'Backend tidak merespons. Coba lagi.';
+    } on FormatException {
+      return 'Backend mengirim respons yang tidak valid.';
+    }
+  }
+
+  Future<String?> updateUsername(String username) async {
+    if (_token == null || _token!.isEmpty) {
+      return 'Sesi login tidak tersedia. Masuk kembali.';
+    }
+
+    try {
+      final response = await http
+          .patch(
+            Uri.parse('$apiBaseUrl/auth/profile'),
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': 'Bearer $_token',
+            },
+            body: jsonEncode({'username': username}),
+          )
+          .timeout(const Duration(seconds: 15));
+
+      final data = _decodeResponse(response);
+      if (response.statusCode != 200) return _errorMessage(data);
+      _currentUser = _userFromJson(data);
+      return null;
+    } on http.ClientException {
+      return 'Backend FitMatch tidak dapat dijangkau.';
+    } on TimeoutException {
+      return 'Backend tidak merespons. Coba lagi.';
+    } on FormatException {
+      return 'Backend mengirim respons yang tidak valid.';
+    }
+  }
+
   Future<String?> refreshProfile() async {
     if (_token == null) {
       return 'Silakan login kembali.';
@@ -222,23 +354,38 @@ class AuthService {
 
   Future<bool> restoreSession() async {
     final saved = readStorage('fitmatch_token');
-    if (saved == null || saved.isEmpty) return false;
-    _token = saved;
-    try {
-      await refreshProfile();
-      return true;
-    } catch (e) {
-      final msg = e.toString().toLowerCase();
-      // Hanya logout jika token benar-benar ditolak (401 / tidak valid), bukan karena error jaringan sementara.
-      if (msg.contains('401') ||
-          msg.contains('unauthorized') ||
-          msg.contains('berakhir') ||
-          msg.contains('tidak valid')) {
+    if (saved != null && saved.isNotEmpty) {
+      _token = saved;
+      final error = await refreshProfile();
+      if (error == null) return true;
+
+      final message = error.toLowerCase();
+      if (message.contains('401') ||
+          message.contains('unauthorized') ||
+          message.contains('berakhir') ||
+          message.contains('tidak valid')) {
         _token = null;
         removeStorage('fitmatch_token');
-        return false;
+      } else {
+        return true;
       }
-      return true;
+    }
+
+    final firebaseUser = FirebaseAuthService.currentUser;
+    if (firebaseUser == null) return false;
+
+    try {
+      final idToken = await firebaseUser.getIdToken();
+      if (idToken == null || idToken.isEmpty) return false;
+      return await _exchangeFirebaseToken(idToken) == null;
+    } on FirebaseAuthException {
+      return false;
+    } on http.ClientException {
+      return false;
+    } on TimeoutException {
+      return false;
+    } on FormatException {
+      return false;
     }
   }
 
@@ -256,6 +403,10 @@ class AuthService {
       }
     } catch (_) {
       // Tetap logout secara lokal jika server tidak tersedia.
+    }
+
+    try {
+      await FirebaseAuthService.signOut();
     } finally {
       _token = null;
       removeStorage('fitmatch_token');

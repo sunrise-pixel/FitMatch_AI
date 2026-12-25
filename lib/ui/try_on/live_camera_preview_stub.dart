@@ -2,6 +2,8 @@ import 'dart:typed_data';
 
 import 'package:flutter/widgets.dart';
 
+import 'live_camera_controller.dart';
+
 class LiveCameraPreview extends StatelessWidget {
   const LiveCameraPreview({
     super.key,
@@ -11,6 +13,8 @@ class LiveCameraPreview extends StatelessWidget {
     required this.onGarmentReady,
     required this.garmentBytes,
     required this.garmentMimeType,
+    this.garmentCategory = 'top',
+    this.controller,
   });
 
   final VoidCallback onReady;
@@ -19,6 +23,8 @@ class LiveCameraPreview extends StatelessWidget {
   final ValueChanged<bool> onGarmentReady;
   final Uint8List? garmentBytes;
   final String garmentMimeType;
+  final String garmentCategory;
+  final LiveCameraController? controller;
 
   @override
   Widget build(BuildContext context) {
